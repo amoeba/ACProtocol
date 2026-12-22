@@ -27,6 +27,8 @@
 			<value value="0x08000000" name="Flow" />
 		</enum>
 		<enum name="FragmentGroup" parent="ushort" proto="true">
+			<value value="3" name="Weenie" />
+			<value value="4" name="Logon" />
 			<value value="5" name="Event" />
 			<value value="9" name="Private" />
 			<value value="10" name="Object" />
