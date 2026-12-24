@@ -24,6 +24,7 @@ Entries are newest first, dated by when the change was made. Copy this:
 
 - **Upstream:** Not submitted
 - **Change:** [`abc1234`](commit link), [#N](PR link)
+- **Before:** [`protocol.xml` L10-L12](upstream link to the lines this replaces)
 
 What was wrong, what it is now, and what that affects. Two to four sentences.
 
@@ -62,11 +63,15 @@ Leave out **Not proven** if there's nothing to put there. If names change, add *
 
 Evidence is a fact and a citation that the reader can check. Comments, issues and memory are only leads.
 
-- **Fill in all four rows.** If a source doesn't have it, say so and what you searched for. If a row can't apply, such as pcaps for a spelling fix, say why.
+**Every claim about source code needs a link to the lines, or a snippet if there's no link.** That includes claims about `protocol.xml`.
+
+- **Link to a commit and line**, not a branch. Open the lines and check that they say what you claim. If you use a different commit from the one under **Sources**, say so in the entry.
+- **If you can't find a public link,** quote the few lines that prove the claim in a code block. Say which project, version, file and function they're from. The decompiled client is one example: it isn't public, so quote it, and only use it as extra support.
+- **If a source doesn't have something,** link to where it would be, such as the list of opcodes it's missing from. If there's no such place, give the search command you ran.
+
+- **Fill in all four rows.** If a row can't apply, such as pcaps for a spelling fix, say why.
 - **Start a row with `**Disagrees:**`** if the source contradicts the change. Then explain why the change is still right, or mark the entry `Not ready` and ask the user.
-- **Link source code to a commit and line**, not a branch. Open the lines and check that they say what you claim. If you use a different commit from the one under **Sources**, say so in the entry.
 - **Chorizite is weak support.** Its code is generated from its own copy of `protocol.xml`.
-- **The decompiled client isn't public.** Mention it as extra support if it helps, but never rely on it.
 
 For pcaps:
 

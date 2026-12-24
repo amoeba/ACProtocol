@@ -3,6 +3,7 @@
 Changes to `protocol.xml` in this fork, compared to [ACClientLib/ACProtocol](https://github.com/ACClientLib/ACProtocol). Each entry has the evidence needed to propose the change upstream.
 
 - Newest first, one change per entry, dated by when the change was made.
+- **Before** links to the lines the change replaces.
 - **Upstream** says where the change stands: `Not submitted`, `Submitted`, `Merged`, or `Not ready` and why.
 - To add or update an entry, follow [the `acprotocol-changelog` skill](.agents/skills/acprotocol-changelog/SKILL.md).
 
@@ -13,6 +14,7 @@ Changes to `protocol.xml` in this fork, compared to [ACClientLib/ACProtocol](htt
 | ACE | [`5929bee`](https://github.com/ACEmulator/ACE/tree/5929bee46fad7d310e0a323603e96c2915d7aa61) |
 | GDLE | [`353cbab`](https://gitlab.com/Scribble/gdlenhanced/-/tree/353cbab52ef7da2b7063bc3e3f008461d8531693) |
 | Chorizite | [`ff7dffd`](https://github.com/Chorizite/Chorizite.ACProtocol/tree/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371). Its code is generated from its own copy of `protocol.xml`, so it can share a mistake with this one |
+| Upstream | [`3b3b70e`](https://github.com/ACClientLib/ACProtocol/tree/3b3b70eec42fe30dfe87628670287f790acdc921), for the schema before each change |
 | Pcaps | 4,257 captures from retail servers in January 2017: Darktide, Frostfell, Harvestgain, Leafcull, Morningthaw, Solclaim, Thistledown, Verdantine and WintersEbb |
 
 The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-ac-pcap). Run them from the folder that holds the server folders.
@@ -23,14 +25,15 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 - **Upstream:** Not submitted
 - **Change:** [`20a26f3`](https://github.com/amoeba/ACProtocol/commit/20a26f34fb8d2a7973a8de212aac07eee15ad4b6), [#2](https://github.com/amoeba/ACProtocol/pull/2)
+- **Before:** Nothing between `0xF7C1` and `0xF7CA`: [`protocol.xml` L158-L159](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L158-L159)
 
 Retail servers sent a message that the schema didn't have: `0xF7C2`, with a single `uint`. Its purpose is unknown, so `Admin_UnknownF7C2` is a placeholder name. The server sends it in the `Control` group, so that group's description changes from C2S to bidirectional.
 
 | Source | What it does | Citation |
 |---|---|---|
-| ACE | Doesn't have it | No match for `F7C2` or `63426` in `Source/ACE.Server/Network` |
-| GDLE | Doesn't have it | No match for `F7C2` or `63426` in `Source` |
-| Chorizite | Doesn't have it | No match for `F7C2` or `63426` in `Chorizite.ACProtocol` |
+| ACE | Doesn't have it | Its opcodes go from `0xF7C1` to `0xF7C8`: [`GameMessageOpcode.cs` L67-L68](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameMessages/GameMessageOpcode.cs#L67-L68) |
+| GDLE | Doesn't have it | No list of opcodes to link to. `grep -rniE 'F7C2\|63426' Source` finds nothing |
+| Chorizite | Doesn't have it | Its opcodes go from `0xF7C1` to `0xF7CA`: [`protocol.xml` L163-L164](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L163-L164) |
 | Pcaps | 46 messages in 46 captures, all with the same 8 bytes | Below |
 
 ```
@@ -63,6 +66,7 @@ FROM (SELECT arg_min(opcode, ts) AS first_opcode FROM read_ac_messages('*/*.pcap
 
 - **Upstream:** Not submitted
 - **Change:** [`948ea62`](https://github.com/amoeba/ACProtocol/commit/948ea6228475b52f1cf9e659ab23f7bf5e619afc), [#2](https://github.com/amoeba/ACProtocol/pull/2). Replaces [#1](https://github.com/amoeba/ACProtocol/pull/1), which added groups 3 and 4 to `FragmentGroup`
+- **Before:** [`protocol.xml` L29-L33](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L29-L33), [`protocol.xml` L50-L62](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L50-L62), [`protocol.xml` L5843](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5843)
 
 `FragmentGroup` and `GameMessageGroup` described the same field, and `FragmentGroup` only had groups 5, 9 and 10. Most client messages are in group 3, so their fragments had a group the schema didn't list. This removes `FragmentGroup`, uses `GameMessageGroup` in the fragment header, and changes its parent from `uint` to `ushort` to match the field's size.
 
@@ -99,6 +103,7 @@ FROM read_ac_fragments('*/*.pcap.zst') WHERE problem IS NULL GROUP BY ALL ORDER 
 
 - **Upstream:** Not submitted
 - **Change:** [`e8a7d4a`](https://github.com/amoeba/ACProtocol/commit/e8a7d4aa8496b8d090946546f00832ca73ffede5)
+- **Before:** [`protocol.xml` L2315-L2316](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2315-L2316)
 
 `StanceMode` started at `0x3C`, but servers can send 0. It's the low 16 bits of the invalid stance, `0x80000000`.
 
@@ -141,6 +146,7 @@ GROUP BY ALL ORDER BY ALL;
 
 - **Upstream:** Not submitted
 - **Change:** part of [`f890264`](https://github.com/amoeba/ACProtocol/commit/f89026477917aef4b8d011ba4c6e170dfe2f81bc)
+- **Before:** [`protocol.xml` L6502-L6508](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6502-L6508). The enums are `MovementCommand`, [`protocol.xml` L2333-L2343](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2333-L2343), and `Command`, [`protocol.xml` L1905-L2314](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1905-L2314)
 
 `ForwardCommand`, `SidestepCommand` and `TurnCommand` used `MovementCommand`, which only has 9 values for walking, running and turning. `ForwardCommand` can be any motion, such as `Dead` or `Reload`. `Command` has all of them, and both enums are a `ushort`, so the layout doesn't change.
 
@@ -195,6 +201,7 @@ SELECT printf('0x%02X', forward) AS forward, count(*) AS n FROM m WHERE forward 
 
 - **Upstream:** Not ready. These fields are 4 bytes, but `Command` is a `ushort`, so they're still misread
 - **Change:** part of [`f890264`](https://github.com/amoeba/ACProtocol/commit/f89026477917aef4b8d011ba4c6e170dfe2f81bc)
+- **Before:** [`protocol.xml` L6385-L6406](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6385-L6406)
 
 This made the same change as the entry above to the motion state that clients send. It lets `ForwardCommand` be any motion, but the fields were already the wrong size, and still are. `CurrentStyle` has the same problem.
 
@@ -210,7 +217,7 @@ This made the same change as the entry above to the motion state that clients se
 | With any of the four fields | 8,040,561 | 8,040,561 | 0 |
 | With none of them | 721,685 | 721,685 | 721,685 |
 
-The values are full motion IDs, such as `0x45000005` for walking forward (4,381,059 messages). `Command` only has the low 16 bits.
+The values are full motion IDs, such as `0x45000005` (4,381,059 messages), which ACE has as `WalkForward`: [`MotionCommand.cs` L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L12). `Command` only has the low 16 bits.
 
 **To do:** make these four fields 4 bytes, as a new entry.
 
@@ -242,6 +249,7 @@ SELECT printf('0x%08X', forward) AS forward, count(*) AS n FROM r WHERE forward 
 
 - **Upstream:** Not submitted
 - **Change:** [`e5b0cef`](https://github.com/amoeba/ACProtocol/commit/e5b0cefe03dc201ee51c20b94a1bb0e107f07271)
+- **Before:** [`protocol.xml` L1894](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1894), [`protocol.xml` L6465](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6465), [`protocol.xml` L6493](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6493)
 
 Fixes a misspelling in the type and in the `MovementType` value. Nothing changes on the wire.
 
@@ -258,6 +266,7 @@ Fixes a misspelling in the type and in the `MovementType` value. Nothing changes
 
 - **Upstream:** Merged on 2026-02-13 in [ACClientLib/ACProtocol#3](https://github.com/ACClientLib/ACProtocol/pull/3)
 - **Change:** [`bd31c2d`](https://github.com/amoeba/ACProtocol/commit/bd31c2d6b6b24d1f73a996ade8280805841f1ace)
+- **Before:** [`protocol.xml` L5487](https://github.com/amoeba/ACProtocol/blob/f02f873b01d14b73679647cabb250d765357c99e/protocol.xml#L5487)
 
 The table's key was `Skill`, the 28-byte structure that's also its value. The key is a 4-byte skill ID.
 
@@ -319,20 +328,22 @@ print(len(files), dict(c))
 
 - **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
 - **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
+- **Before:** [`protocol.xml` L5241-L5246](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5241-L5246)
 
-All four values were `0x03912021`, which can't be right for a mask, and nothing in the schema used it. `EnchantmentRegistryFlags` already has the correct values, and `EnchantmentRegistry` uses it.
+All four values were `0x03912021`, which can't be right for a mask, and nothing in the schema used it. `EnchantmentRegistryFlags` already has the correct values ([`protocol.xml` L4430-L4435](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L4430-L4435)), and `EnchantmentRegistry` uses it ([`protocol.xml` L5618](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5618)).
 
 | Source | What it does | Citation |
 |---|---|---|
 | ACE | `EnchantmentMask` is 1, 2, 4 and 8, the same as `EnchantmentRegistryFlags` | [`EnchantmentCategory.cs` L6-L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/EnchantmentCategory.cs#L6-L12), [`EnchantmentRegistry.cs` L86-L94](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/EnchantmentRegistry.cs#L86-L94) |
 | GDLE | No such enum. Tests the bits directly, with 1 for multiplicative and 2 for additive | [`Qualities.cpp` L2125-L2145](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Qualities.cpp#L2125-2145) |
 | Chorizite | **Disagrees:** has the enum with the same four `0x03912021` values. Its `EnchantmentRegistryFlags` is 1, 2, 4 and 8 | [`EnchantmentMask.generated.cs` L14-L23](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Enums/EnchantmentMask.generated.cs#L14-L23), [`EnchantmentRegistryFlags.generated.cs` L18-L27](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Enums/EnchantmentRegistryFlags.generated.cs#L18-L27) |
-| Pcaps | Not checked: no message used the enum | `grep EnchantmentMask protocol.xml` only finds the enum itself |
+| Pcaps | Not checked: no message used the enum | `grep EnchantmentMask protocol.xml` in the upstream version only finds the enum itself |
 
 ## 2025-12-06: Remove `Undef` from `PortalBitmask`
 
 - **Upstream:** Not ready. ACE and GDLE suggest keeping `Undef` and removing `NotPassable` instead. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
 - **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
+- **Before:** [`protocol.xml` L2879-L2881](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2879-L2881)
 
 `Undef` and `NotPassable` were both 0. Languages such as Rust don't allow two enum values with the same number, so this kept only `NotPassable`.
 
@@ -347,6 +358,7 @@ All four values were `0x03912021`, which can't be right for a mask, and nothing 
 
 - **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
 - **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
+- **Before:** [`protocol.xml` L1144-L1146](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1144-L1146)
 
 It had the same value as `Invalid_EmoteType`, 0. Languages such as Rust don't allow that. Its name is also for a different enum: vendor emotes have their own types.
 
@@ -361,6 +373,7 @@ It had the same value as `Invalid_EmoteType`, 0. Languages such as Rust don't al
 
 - **Upstream:** Not ready. ACE has `Observer` as `0x0B`, so correcting the value may be better than removing it. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
 - **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
+- **Before:** [`protocol.xml` L58-L61](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L58-L61)
 
 `Observer` was `0x0008`, the same as `SecureLogin`. It came after `SmartBox` (`0x000A`), so `0x0008` was probably a typo for `0x000B`.
 
