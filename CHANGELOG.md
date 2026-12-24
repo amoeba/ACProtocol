@@ -1,0 +1,372 @@
+# Changelog
+
+Changes to `protocol.xml` in this fork, compared to [ACClientLib/ACProtocol](https://github.com/ACClientLib/ACProtocol). Each entry has the evidence needed to propose the change upstream.
+
+- Newest first, one change per entry, dated by when the change was made.
+- **Upstream** says where the change stands: `Not submitted`, `Submitted`, `Merged`, or `Not ready` and why.
+- To add or update an entry, follow [the `acprotocol-changelog` skill](.agents/skills/acprotocol-changelog/SKILL.md).
+
+## Sources
+
+| Source | Version cited |
+|---|---|
+| ACE | [`5929bee`](https://github.com/ACEmulator/ACE/tree/5929bee46fad7d310e0a323603e96c2915d7aa61) |
+| GDLE | [`353cbab`](https://gitlab.com/Scribble/gdlenhanced/-/tree/353cbab52ef7da2b7063bc3e3f008461d8531693) |
+| Chorizite | [`ff7dffd`](https://github.com/Chorizite/Chorizite.ACProtocol/tree/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371). Its code is generated from its own copy of `protocol.xml`, so it can share a mistake with this one |
+| Pcaps | 4,257 captures from retail servers in January 2017: Darktide, Frostfell, Harvestgain, Leafcull, Morningthaw, Solclaim, Thistledown, Verdantine and WintersEbb |
+
+The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-ac-pcap). Run them from the folder that holds the server folders.
+
+---
+
+## 2026-12-22: Add S2C message `0xF7C2`
+
+- **Upstream:** Not submitted
+- **Change:** [`20a26f3`](https://github.com/amoeba/ACProtocol/commit/20a26f34fb8d2a7973a8de212aac07eee15ad4b6), [#2](https://github.com/amoeba/ACProtocol/pull/2)
+
+Retail servers sent a message that the schema didn't have: `0xF7C2`, with a single `uint`. Its purpose is unknown, so `Admin_UnknownF7C2` is a placeholder name. The server sends it in the `Control` group, so that group's description changes from C2S to bidirectional.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Doesn't have it | No match for `F7C2` or `63426` in `Source/ACE.Server/Network` |
+| GDLE | Doesn't have it | No match for `F7C2` or `63426` in `Source` |
+| Chorizite | Doesn't have it | No match for `F7C2` or `63426` in `Chorizite.ACProtocol` |
+| Pcaps | 46 messages in 46 captures, all with the same 8 bytes | Below |
+
+```
+C2F70000 01000000
+```
+
+All 46 are in group 2 (`Control`), from server port 8001. In every one of those captures, it's the first message from that port. They were all sent on Tuesdays between 13:01 and 13:04 UTC, on four different days.
+
+**Not proven:** the field's meaning. It's always 1.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE TEMP TABLE hit AS SELECT * FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7C2'::UINTEGER;
+SELECT fragment_group, src_port, hex(data) AS data, dayname(ts) AS day, min(ts::TIME) AS earliest, max(ts::TIME) AS latest,
+  count(*) AS messages, count(DISTINCT filename) AS captures, count(DISTINCT ts::DATE) AS days
+FROM hit GROUP BY ALL;
+-- Whether it's the first message from port 8001 in each of those captures
+SELECT count(*) AS captures, count(*) FILTER (first_opcode = '0xF7C2'::UINTEGER) AS f7c2_is_first
+FROM (SELECT arg_min(opcode, ts) AS first_opcode FROM read_ac_messages('*/*.pcap.zst')
+      WHERE problem IS NULL AND src_port = 8001 AND filename IN (SELECT filename FROM hit) GROUP BY filename);
+```
+
+</details>
+
+## 2026-12-22: Use `GameMessageGroup` for the fragment header's group
+
+- **Upstream:** Not submitted
+- **Change:** [`948ea62`](https://github.com/amoeba/ACProtocol/commit/948ea6228475b52f1cf9e659ab23f7bf5e619afc), [#2](https://github.com/amoeba/ACProtocol/pull/2). Replaces [#1](https://github.com/amoeba/ACProtocol/pull/1), which added groups 3 and 4 to `FragmentGroup`
+
+`FragmentGroup` and `GameMessageGroup` described the same field, and `FragmentGroup` only had groups 5, 9 and 10. Most client messages are in group 3, so their fragments had a group the schema didn't list. This removes `FragmentGroup`, uses `GameMessageGroup` in the fragment header, and changes its parent from `uint` to `ushort` to match the field's size.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | One enum for all groups, with 2, 3 and 4 as `ControlQueue`, `WeenieQueue` and `LoginQueue`. Reads the field as a `ushort` | [`GameMessageGroup.cs` L3-L18](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameMessageGroup.cs#L3-L18), [`PacketFragmentHeader.cs` L27](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/PacketFragmentHeader.cs#L27) |
+| GDLE | The field is a `WORD`. Only names the groups it sends: 5, 9 and 10 | [`NetworkDefs.h` L38](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/NetworkDefs.h#L38), [`NetworkDefs.h` L76-L78](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/NetworkDefs.h#L76-78) |
+| Chorizite | **Disagrees:** has both enums, and uses `FragmentGroup` with only 5, 9 and 10 | [`protocol.xml` L29-L33](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L29-L33), [`protocol.xml` L55-L67](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L55-L67), [`protocol.xml` L5885](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5885) |
+| Pcaps | Groups 2, 3 and 4 make up 26,106,773 of 236,558,276 fragments. `FragmentGroup` had none of them | Below |
+
+| Group | Name | Fragments | Captures | In `FragmentGroup` |
+|---|---|---|---|---|
+| 2 | `Control` | 1,003,182 | 2,981 | No |
+| 3 | `Weenie` | 24,373,527 | 3,646 | No |
+| 4 | `Logon` | 730,064 | 3,233 | No |
+| 5 | `Database` | 250,714 | 2,506 | As `Event` |
+| 9 | `UIQueue` | 40,427,542 | 4,098 | As `Private` |
+| 10 | `SmartBox` | 169,773,247 | 3,666 | As `Object` |
+
+**Breaking for generated code:** `FragmentGroup` is gone, and its `Event`, `Private` and `Object` are now `Database`, `UIQueue` and `SmartBox`.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+SELECT fragment_group, count(*) AS fragments, count(DISTINCT filename) AS captures
+FROM read_ac_fragments('*/*.pcap.zst') WHERE problem IS NULL GROUP BY ALL ORDER BY ALL;
+```
+
+</details>
+
+## 2025-12-31: Add `Invalid` (0) to `StanceMode`
+
+- **Upstream:** Not submitted
+- **Change:** [`e8a7d4a`](https://github.com/amoeba/ACProtocol/commit/e8a7d4aa8496b8d090946546f00832ca73ffede5)
+
+`StanceMode` started at `0x3C`, but servers can send 0. It's the low 16 bits of the invalid stance, `0x80000000`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | `MotionStance.Invalid = 0x80000000`, written as a `ushort`, which is 0. Its own `StanceMode` has `Invalid = 0x0` | [`MotionStance.cs` L9](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionStance.cs#L9), [`MovementData.cs` L208](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Motion/MovementData.cs#L208), [`StanceMode.cs` L8](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/StanceMode.cs#L8) |
+| GDLE | Looks up the 16-bit stance in `command_ids`, where entry 0 is `0x80000000` | [`MovementManager.cpp` L214](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/MovementManager.cpp#L214), [`Movement.cpp` L277-L279](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Movement.cpp#L277-279) |
+| Chorizite | **Disagrees:** starts at `0x3C`, like the old schema | [`protocol.xml` L2361-L2362](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2361-L2362) |
+| Pcaps | 31 retail `Movement_SetObjectMovement` messages have stance 0 | Below |
+
+It's rare: 31 of 52,704,065 messages, in two captures. In one of them, the client sent the stance `0x80000000` 20 times. The server's first stance 0 came 0.12 seconds after the first of those:
+
+| Capture | Message | Stance | Messages | First |
+|---|---|---|---|---|
+| `pkt_2017-1-30_1485772621_log` | C2S `Movement_MoveToState` | `0x80000000` | 20 | 10:38:34.737 |
+| `pkt_2017-1-30_1485772621_log` | S2C `Movement_SetObjectMovement` | 0 | 30 | 10:38:34.852 |
+| `pkt_2017-1-21_1485041652_log` | S2C `Movement_SetObjectMovement` | 0 | 1 | 00:09:36.529 |
+
+**Not proven:** the comment in `protocol.xml` says emote packets send 0. These captures only show it in movement messages.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+SELECT parse_filename(filename) AS capture, printf('0x%X', opcode) AS opcode, min(ts) AS earliest, max(ts) AS latest, count(*) AS messages
+FROM (SELECT filename, ts, opcode, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+      WHERE problem IS NULL AND NOT repeated AND opcode IN ('0xF7B1'::UINTEGER, '0xF74C'::UINTEGER) AND size >= 24)
+WHERE CASE WHEN opcode = '0xF74C'::UINTEGER THEN b(h, 18) + b(h, 19) = 0      -- MovementData's stance
+  ELSE u32(h, 8) = '0xF61C'::UINTEGER AND u32(h, 12) & 2 > 0                  -- MoveToState with a stance
+    AND u32(h, 16 + 4*(u32(h, 12) & 1)) = '0x80000000'::UINTEGER END
+GROUP BY ALL ORDER BY ALL;
+```
+
+</details>
+
+## 2025-12-14: Use `Command` for the commands in `InterpretedMotionState`
+
+- **Upstream:** Not submitted
+- **Change:** part of [`f890264`](https://github.com/amoeba/ACProtocol/commit/f89026477917aef4b8d011ba4c6e170dfe2f81bc)
+
+`ForwardCommand`, `SidestepCommand` and `TurnCommand` used `MovementCommand`, which only has 9 values for walking, running and turning. `ForwardCommand` can be any motion, such as `Dead` or `Reload`. `Command` has all of them, and both enums are a `ushort`, so the layout doesn't change.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | All three are a `MotionCommand`, its full list of motions, written as a `ushort` | [`InterpretedMotionState.cs` L19-L21](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Motion/InterpretedMotionState.cs#L19-L21), [`InterpretedMotionState.cs` L137-L144](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Motion/InterpretedMotionState.cs#L137-L144) |
+| GDLE | Reads each as a `WORD` and looks it up in its full list of motions | [`Movement.cpp` L1233-L1246](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Movement.cpp#L1233-1246) |
+| Chorizite | **Disagrees:** uses `MovementCommand`, like the old schema | [`protocol.xml` L6544-L6550](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6544-L6550) |
+| Pcaps | 4,639,654 of 15,953,195 forward commands aren't in `MovementCommand`. Every one is in `Command` | Below |
+
+| Field | Messages with it | Not in `MovementCommand` | Not in `Command` |
+|---|---|---|---|
+| `ForwardCommand` | 15,953,195 | 4,639,654 | 0 |
+| `SidestepCommand` | 4,905,296 | 0 | 0 |
+| `TurnCommand` | 6,251,381 | 0 | 0 |
+
+The most common ones missing from `MovementCommand` are `0xD3` `CastSpell` (1,216,460), `0x11` `Dead` (777,640), `0x33` `MagicRecoilMissile` (751,220) and `0x16` `Reload` (509,657). The layout used to read them accounts for exactly all the bytes of all 42,571,551 messages.
+
+The captures don't need `Command` for sidestepping or turning. Those change because ACE and GDLE use one type for all three.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE MACRO u16(h, o) AS b(h,o) + 256*b(h,o+1);
+CREATE MACRO u32(h, o) AS u16(h,o) + 65536*u16(h,o+2);
+-- Movement type 0. The flags are at 20, then the 2-byte stance and commands
+CREATE TEMP TABLE m AS SELECT size,
+    CASE WHEN f & 2 > 0 THEN u16(h, 24 + 2*(f & 1)) END AS forward,
+    CASE WHEN f & 8 > 0 THEN u16(h, 24 + 2*bit_count(f & 3)) END AS sidestep,
+    CASE WHEN f & 32 > 0 THEN u16(h, 24 + 2*bit_count(f & 11)) END AS turn,
+    -- Three speeds, 8 bytes for each queued command, padding, then the object to stick to
+    ((24 + 2*bit_count(f & 43) + 4*bit_count(f & 84) + 8*((f >> 7) & 127) + 3) // 4)*4 + 4*(b(h, 17) & 1) AS expected
+  FROM (SELECT size, h, u32(h, 20) AS f
+        FROM (SELECT size, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+              WHERE problem IS NULL AND NOT repeated AND opcode = '0xF74C'::UINTEGER AND size >= 24)
+        WHERE b(h, 16) = 0);
+SELECT count(*) AS messages, count(*) FILTER (size = expected) AS exact FROM m;
+-- MovementCommand has 9 values. Command has every value from 0 to 0x197 (407)
+SELECT field, count(*) AS n, count(*) FILTER (v NOT IN (1, 2, 5, 6, 7, 13, 14, 15, 16)) AS not_in_movement_command,
+  count(*) FILTER (v > 407) AS not_in_command
+FROM (SELECT unnest(['forward', 'sidestep', 'turn']) AS field, unnest([forward, sidestep, turn]) AS v FROM m)
+WHERE v IS NOT NULL GROUP BY field ORDER BY field;
+SELECT printf('0x%02X', forward) AS forward, count(*) AS n FROM m WHERE forward IS NOT NULL GROUP BY ALL ORDER BY n DESC LIMIT 6;
+```
+
+</details>
+
+## 2025-12-14: Use `Command` for the commands in `RawMotionState`
+
+- **Upstream:** Not ready. These fields are 4 bytes, but `Command` is a `ushort`, so they're still misread
+- **Change:** part of [`f890264`](https://github.com/amoeba/ACProtocol/commit/f89026477917aef4b8d011ba4c6e170dfe2f81bc)
+
+This made the same change as the entry above to the motion state that clients send. It lets `ForwardCommand` be any motion, but the fields were already the wrong size, and still are. `CurrentStyle` has the same problem.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Disagrees:** reads the stance and all three commands as a `uint` | [`RawMotionState.cs` L64-L79](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Motion/RawMotionState.cs#L64-L79) |
+| GDLE | **Disagrees:** reads the stance and all three commands as a `uint32_t` | [`Movement.cpp` L840-L878](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Movement.cpp#L840-878) |
+| Chorizite | Reads them as a `ushort`, with the same mistake | [`RawMotionState.generated.cs` L95-L118](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/RawMotionState.generated.cs#L95-L118) |
+| Pcaps | **Disagree:** all 8,040,561 retail messages with any of these fields fit exactly as a `uint`. None fit as a `ushort` | Below |
+
+| C2S `Movement_MoveToState` | Messages | Exact as `uint` | Exact as `ushort` |
+|---|---|---|---|
+| With any of the four fields | 8,040,561 | 8,040,561 | 0 |
+| With none of them | 721,685 | 721,685 | 721,685 |
+
+The values are full motion IDs, such as `0x45000005` for walking forward (4,381,059 messages). `Command` only has the low 16 bits.
+
+**To do:** make these four fields 4 bytes, as a new entry.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+-- The flags are at 12, then up to 11 fields, 8 bytes for each queued command, a 32-byte position, four 2-byte
+-- sequences and a contact byte, padded to 4 bytes. 294 (0x126) is the stance and three commands
+CREATE TEMP TABLE r AS SELECT size, f,
+    ((16 + 4*bit_count(f & 2047) + 8*(f >> 11) + 41 + 3) // 4)*4 AS as_uint,
+    ((16 + 4*bit_count(f & 2047) - 2*bit_count(f & 294) + 8*(f >> 11) + 41 + 3) // 4)*4 AS as_ushort,
+    CASE WHEN f & 4 > 0 THEN u32(h, 16 + 4*bit_count(f & 3)) END AS forward
+  FROM (SELECT size, h, u32(h, 12) AS f
+        FROM (SELECT size, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+              WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER AND size >= 57)
+        WHERE u32(h, 8) = '0xF61C'::UINTEGER);
+SELECT f & 294 > 0 AS has_these_fields, count(*) AS messages, count(*) FILTER (size = as_uint) AS exact_as_uint,
+  count(*) FILTER (size = as_ushort) AS exact_as_ushort FROM r GROUP BY ALL ORDER BY ALL;
+SELECT printf('0x%08X', forward) AS forward, count(*) AS n FROM r WHERE forward IS NOT NULL GROUP BY ALL ORDER BY n DESC LIMIT 4;
+```
+
+</details>
+
+## 2025-12-10: Rename `InterpertedMotionState` to `InterpretedMotionState`
+
+- **Upstream:** Not submitted
+- **Change:** [`e5b0cef`](https://github.com/amoeba/ACProtocol/commit/e5b0cefe03dc201ee51c20b94a1bb0e107f07271)
+
+Fixes a misspelling in the type and in the `MovementType` value. Nothing changes on the wire.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | `InterpretedMotionState` | [`InterpretedMotionState.cs` L30](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Motion/InterpretedMotionState.cs#L30) |
+| GDLE | `InterpretedMotionState` | [`Movement.h` L139](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Movement.h#L139) |
+| Chorizite | **Disagrees:** `InterpertedMotionState`, from its copy of the schema | [`protocol.xml` L1940](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L1940), [`protocol.xml` L6535](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6535) |
+| Pcaps | Doesn't apply: names aren't sent | |
+
+**Breaking for generated code:** the type and enum value have new names.
+
+## 2025-12-06: Use `SkillId` as the key of `ACQualities.Skills`
+
+- **Upstream:** Merged on 2026-02-13 in [ACClientLib/ACProtocol#3](https://github.com/ACClientLib/ACProtocol/pull/3)
+- **Change:** [`bd31c2d`](https://github.com/amoeba/ACProtocol/commit/bd31c2d6b6b24d1f73a996ade8280805841f1ace)
+
+The table's key was `Skill`, the 28-byte structure that's also its value. The key is a 4-byte skill ID.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes the skill's ID as a `uint`, then its data | [`GameEventPlayerDescription.cs` L304-L320](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventPlayerDescription.cs#L304-L320) |
+| GDLE | A hash table of `STypeSkill`, the skill ID enum, to `Skill` | [`Qualities.cpp` L4838-L4843](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Qualities.cpp#L4838-4843), [`GameStatEnums.h` L929](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameStatEnums.h#L929) |
+| Chorizite | `SkillId` | [`protocol.xml` L5525](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5525) |
+| Pcaps | All 4,366 retail `Login_PlayerDescription` messages have distinct, valid skill IDs when read with a 4-byte key. None can be read with a 28-byte key | Below |
+
+| Skill tables | Skills | Valid with a 4-byte key | Too short for a 28-byte key | Invalid training levels with a 28-byte key |
+|---|---|---|---|---|
+| 4,366 | 196,024 | 4,366 | 477 | 3,889 |
+
+<details>
+<summary>Query and script (prints counts only)</summary>
+
+```sql
+LOAD ac_pcap;
+COPY (SELECT filename, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND size > 60
+    AND hex(data[13:16]) = '13000000') TO '/tmp/player_descriptions.csv';
+```
+
+The file has character data in it, so delete it afterwards.
+
+```python
+# Checks the skill table in Login_PlayerDescription. Prints counts only, never character data.
+import csv, struct, sys, collections
+csv.field_size_limit(10**9); c = collections.Counter(); files = set()
+def u16(d, o): return struct.unpack_from('<H', d, o)[0]
+def u32(d, o): return struct.unpack_from('<I', d, o)[0]
+for r in csv.DictReader(open(sys.argv[1])):
+    d = bytes.fromhex(r['h']); o = 24; f = u32(d, 16)
+    for bit, size in ((1, 8), (0x80, 12), (2, 8), (4, 12), (0x10, None), (8, 8), (0x40, 8), (0x20, 36)):
+        if not f & bit: continue
+        n = u16(d, o); o += 4
+        for _ in range(n):
+            if size: o += size
+            else: l = 2 + u16(d, o + 4); o += 4 + l + -l % 4
+    q = u32(d, o); has_health = u32(d, o + 4); o += 8
+    c['messages'] += 1; files.add(r['filename'])
+    if not q & 2: c['no skills'] += 1; continue
+    if q & 1:
+        c['attribute flags 0x1FF'] += u32(d, o) == 0x1FF; o += 4 + 6*12 + 3*16
+    n = u16(d, o); o += 4; c['skills'] += n
+    # 4-byte key, then PointsRaised, AdjustPP, TrainingLevel (0-3), ...: 32 bytes for each skill
+    ok = all(1 <= u32(d, o + 32*i) <= 54 and u32(d, o + 32*i + 8) <= 3 for i in range(n))
+    keys = {u32(d, o + 32*i) for i in range(n)}
+    c['every key is a distinct skill ID'] += ok and len(keys) == n
+    c['a 28-byte key would fit in the message'] += o + 56*n <= len(d)
+    if o + 56*n <= len(d): c['28-byte key also gives valid training levels'] += all(u32(d, o + 56*i + 32) <= 3 for i in range(n))
+print(len(files), dict(c))
+```
+
+</details>
+
+## 2025-12-06: Remove `EnchantmentMask`
+
+- **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
+
+All four values were `0x03912021`, which can't be right for a mask, and nothing in the schema used it. `EnchantmentRegistryFlags` already has the correct values, and `EnchantmentRegistry` uses it.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | `EnchantmentMask` is 1, 2, 4 and 8, the same as `EnchantmentRegistryFlags` | [`EnchantmentCategory.cs` L6-L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/EnchantmentCategory.cs#L6-L12), [`EnchantmentRegistry.cs` L86-L94](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/EnchantmentRegistry.cs#L86-L94) |
+| GDLE | No such enum. Tests the bits directly, with 1 for multiplicative and 2 for additive | [`Qualities.cpp` L2125-L2145](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Qualities.cpp#L2125-2145) |
+| Chorizite | **Disagrees:** has the enum with the same four `0x03912021` values. Its `EnchantmentRegistryFlags` is 1, 2, 4 and 8 | [`EnchantmentMask.generated.cs` L14-L23](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Enums/EnchantmentMask.generated.cs#L14-L23), [`EnchantmentRegistryFlags.generated.cs` L18-L27](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Enums/EnchantmentRegistryFlags.generated.cs#L18-L27) |
+| Pcaps | Not checked: no message used the enum | `grep EnchantmentMask protocol.xml` only finds the enum itself |
+
+## 2025-12-06: Remove `Undef` from `PortalBitmask`
+
+- **Upstream:** Not ready. ACE and GDLE suggest keeping `Undef` and removing `NotPassable` instead. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
+
+`Undef` and `NotPassable` were both 0. Languages such as Rust don't allow two enum values with the same number, so this kept only `NotPassable`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Disagrees:** keeps `Undef` and comments out `NotPassable` | [`PortalBitmask.cs` L8-L9](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/PortalBitmask.cs#L8-L9) |
+| GDLE | **Disagrees:** 0 is `UNDEF`. It has no `NotPassable` | [`GameEnums.h` L5149-L5151](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L5149-5151) |
+| Chorizite | Has both | [`protocol.xml` L2925-L2927](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2925-L2927) |
+| Pcaps | Doesn't apply: they can't show which name is right | |
+
+## 2025-12-06: Remove `Invalid_VendorEmoteType` from `EmoteType`
+
+- **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
+
+It had the same value as `Invalid_EmoteType`, 0. Languages such as Rust don't allow that. Its name is also for a different enum: vendor emotes have their own types.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Disagrees:** has both `Invalid` and `InvalidVendor` as 0. Vendor emote types are a separate enum, `VendorType` | [`EmoteType.cs` L8-L9](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/EmoteType.cs#L8-L9), [`VendorType.cs` L4-L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/VendorType.cs#L4-L12) |
+| GDLE | Only has `Invalid_EmoteType`. Vendor emote types are a separate enum | [`GameEnums.h` L2575-L2578](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2575-2578), [`GameEnums.h` L2012-L2020](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2012-2020) |
+| Chorizite | Only has `Invalid` | [`protocol.xml` L1191-L1193](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L1191-L1193) |
+| Pcaps | Doesn't apply: they can't show which name is right | |
+
+## 2025-12-06: Remove `Observer` from `GameMessageGroup`
+
+- **Upstream:** Not ready. ACE has `Observer` as `0x0B`, so correcting the value may be better than removing it. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
+
+`Observer` was `0x0008`, the same as `SecureLogin`. It came after `SmartBox` (`0x000A`), so `0x0008` was probably a typo for `0x000B`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Disagrees:** `SecureLoginQueue` is `0x08` and `ObserverQueue` is `0x0B` | [`GameMessageGroup.cs` L13-L16](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameMessageGroup.cs#L13-L16) |
+| GDLE | Doesn't have either. Only names 5, 9 and 10 | [`NetworkDefs.h` L76-L78](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/NetworkDefs.h#L76-78) |
+| Chorizite | Has both as `0x0008`, like the old schema | [`protocol.xml` L63-L66](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L63-L66) |
+| Pcaps | Neither 8 nor 11 appears in 236,558,276 fragments, so they don't settle it | The query under [the fragment header's group](#2026-12-22-use-gamemessagegroup-for-the-fragment-headers-group) |
