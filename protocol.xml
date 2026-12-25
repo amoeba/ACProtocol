@@ -5334,6 +5334,7 @@
 		<type name="float" primitive="true" size="4" />
 		<type name="double" primitive="true" size="8" />
 		<type name="string" primitive="true" />
+		<type name="String32L" parent="string" />
 		<type name="WString" parent="string" />
 		<type name="WORD" parent="ushort" />
 		<type name="DWORD" parent="uint" />
@@ -5414,10 +5415,10 @@
 			<field name="AccountToLoginAs" type="string" text="The name of the account to login as (admin only)." />
 			<switch name="AuthType">
 				<case value="0x00000002">
-					<field type="WString" name="Password" text="The password for this account, when using NetaAuthType.AccountPassword" />
+					<field type="String32L" name="Password" text="The password for this account, when using NetaAuthType.AccountPassword" />
 				</case>
 				<case value="0x40000002">
-					<field type="string" name="GlsTicket" text="The GlsTicket for this account, when using NetaAuthType.GlsTicket" />
+					<field type="String32L" name="GlsTicket" text="The GlsTicket for this account, when using NetaAuthType.GlsTicket" />
 				</case>
 			</switch>
 		</type>
@@ -6083,11 +6084,12 @@
 		</type>
 		<type name="ItemProfile" text="Data related to an item, namely the amount and description">
 			<field type="uint" name="PackedAmount">
-				<subfield type="int" name="Amount" value="PackedAmount &amp; 0xFFFFFF" text="the number of items for sale (-1 for an unlimited supply)" />
-				<subfield type="int" name="PwdType" value="PackedAmount &gt;&gt; 24" text="flag indicating whether the new or old PublicWeenieDesc is used" />
+				<subfield type="int" name="Amount" value="(PackedAmount &lt;&lt; 8) &gt;&gt; 8" text="the number of items for sale (-1 for an unlimited supply)" />
+				<subfield type="int" name="PwdType" value="PackedAmount &gt;&gt; 24" text="flag indicating whether the new or old PublicWeenieDesc is used, or 0 for neither" />
 			</field>
 			<field type="ObjectId" name="ObjectId" text="the object Id of the item" />
 			<switch name="PwdType">
+				<case value="0" />
 				<case value="-1">
 					<field type="PublicWeenieDesc" name="WeenieDescription" text="details about the item" />
 				</case>
@@ -7408,6 +7410,7 @@
 			<field type="EquipMask" name="Slot" text="the slot(s) the item uses" />
 		</type>
 		<type name="Social_CharacterTitleTable" queue="UIQueue" text="Titles for the current character." type="0x0029" lastUpdater="zegeger" lastUpdate="20170913">
+			<field type="uint" name="Version" text="always 1" />
 			<field type="uint" name="DisplayTitle" text="the title Id of the currently active title" />
 			<field type="PackableList" genericType="uint" name="Titles" text="Titles character currently has." />
 		</type>
