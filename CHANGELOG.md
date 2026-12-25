@@ -140,6 +140,216 @@ SELECT printf('0x%08X', forward) AS forward, count(*) AS n FROM r WHERE forward 
 
 </details>
 
+## 2026-12-24: Add the version to `Social_CharacterTitleTable`
+
+- **Upstream:** Not submitted
+- **Change:** [`a729da9`](https://github.com/amoeba/ACProtocol/commit/a729da9981b8443bf046b2c1625ca43dc2c78951), [#4](https://github.com/amoeba/ACProtocol/pull/4)
+- **Before:** [`protocol.xml` L7408-L7411](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7408-L7411)
+
+The message starts with a version, which the schema didn't have, so every field was misread. The version was read as `DisplayTitle`, and the display title as the number of titles. This adds `Version`, a `uint`, as the first field.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes `1`, the display title, the number of titles, then the titles | [`GameEventCharacterTitle.cs` L10-L18](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventCharacterTitle.cs#L10-L18) |
+| GDLE | Writes `1`, the display title, the number of titles, then the titles | [`Player.cpp` L3490-L3498](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/Player.cpp#L3490-3498) |
+| Chorizite | **Disagrees:** starts with the display title, like the old schema | [`protocol.xml` L7450-L7453](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7450-L7453), [`Social_CharacterTitleTable.generated.cs` L30-L31](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Messages/S2C/Events/Social_CharacterTitleTable.generated.cs#L30-L31) |
+| Pcaps | All 4,412 retail messages start with 1 and fit exactly with a version | Below |
+
+Chorizite's code comes from its own copy of the schema, which has the same mistake. The captures contradict it.
+
+| Messages | Captures | Version is 1 | Exact with a version | Exact without |
+|---|---|---|---|---|
+| 4,412 | 2,106 | 4,412 | 4,412 | 3 |
+
+The 3 that also fit without a version are coincidences. That happens when the display title's ID is one more than the number of titles: title 2 with 1 title, or title 11 with 10 titles.
+
+For example, `Thistledown/pkt_2017-1-31_1485881573_log.pcap.zst` has these 16 bytes after the event opcode:
+
+```
+01000000  Version 1
+89000000  DisplayTitle 137
+01000000  1 title
+89000000  Title 137
+```
+
+Without a version, that's display title 1 and then 137 titles, with only 8 bytes left to hold them.
+
+**Not proven:** that the field is a version. ACE and GDLE don't name it, and it's always 1.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE OR REPLACE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE OR REPLACE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+
+SELECT count(*) AS messages,
+  count(DISTINCT filename) AS captures,
+  count(*) FILTER (u32(h,16) = 1) AS version_is_1,
+  count(*) FILTER (28 + 4*u32(h,24) = size) AS with_version_exact,
+  count(*) FILTER (24 + 4*u32(h,20) = size) AS without_version_exact
+FROM (SELECT filename, size, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+      WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND size >= 28)
+WHERE u32(h,12) = 41;
+```
+
+</details>
+
+## 2026-12-24: Use `String32L` for the login ticket
+
+- **Upstream:** Not submitted. It needs the `String32L` type from [the entry below](#2026-12-24-use-string32l-for-the-login-password)
+- **Change:** [`7cf214c`](https://github.com/amoeba/ACProtocol/commit/7cf214c62395037cf0ff5f7c74eafb0dae8eb7c7), [#3](https://github.com/amoeba/ACProtocol/pull/3)
+- **Before:** [`protocol.xml` L5417-L5419](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5417-L5419)
+
+`GlsTicket` in `LoginRequestHeader` was a `string`, which has a 16-bit length. It has a 32-bit length and then a packed length, the same as the password, so it's now a `String32L`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Reads it with `ReadString32L()` | [`PacketInboundLoginRequest.cs` L33-L34](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Packets/PacketInboundLoginRequest.cs#L33-L34), [`BinaryReaderExtensions.cs` L12-L39](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Common/Extensions/BinaryReaderExtensions.cs#L12-L39) |
+| GDLE | Doesn't support ticket logins, only auth types 1 and 2 | [`Network.cpp` L811-L857](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/Network.cpp#L811-857) |
+| Chorizite | **Disagrees:** reads it with `ReadString16L()`, like the old schema | [`LoginRequestHeader.generated.cs` L68-L70](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/LoginRequestHeader.generated.cs#L68-L70) |
+| Pcaps | All 3,028 retail ticket logins fit exactly as a `String32L`. None fit as a `string` | Below |
+
+Chorizite's code comes from its own copy of the schema, which has the same mistake. The captures contradict it.
+
+| Auth type | Logins | Exact as `String32L` | Exact as `string` |
+|---|---|---|---|
+| `GlsTicket` (`0x40000002`) | 3,028 | 3,028 | 0 |
+
+"Exact" means that the ticket ends where the login's `Length` field says the data ends. For `String32L`, its two lengths also have to agree with each other.
+
+The captures have two other logins, with auth type `Account` (1). Those have no ticket or password, so this change doesn't affect them.
+
+<details>
+<summary>Script (prints counts only)</summary>
+
+```python
+# Checks the layout of ticket logins. Prints counts only, never account data.
+# Run from the folder that holds the server folders. Needs zstd.
+import collections, concurrent.futures, glob, struct, subprocess
+
+def scan(path):
+    c = collections.Counter()
+    d = subprocess.run(['zstd', '-dcq', path], capture_output=True, check=True).stdout
+    i = -1
+    while (i := d.find(b'\x04\x001802\0\0', i + 1)) >= 0:  # the protocol version, "1802"
+        # The packet header before it must have only the LoginRequest flag
+        if i < 20 or i + 32 > len(d) or struct.unpack_from('<I', d, i - 16)[0] != 0x10000:
+            continue
+        size, auth = struct.unpack_from('<II', d, i + 8)
+        end, o = i + 12 + size, i + 24
+        for _ in range(2):  # Account and AccountToLoginAs, both `string`
+            n = struct.unpack_from('<H', d, o)[0]
+            o += (2 + n + 3) // 4 * 4
+        # String32L: 32-bit length, packed length, then 1-byte characters
+        data_len = struct.unpack_from('<I', d, o)[0]
+        b = d[o + 4]
+        n, prefix = ((b & 0x7F) << 8 | d[o + 5], 2) if b & 0x80 else (b, 1)
+        c[hex(auth), 'logins'] += 1
+        c[hex(auth), 'String32L exact'] += o + 4 + data_len == end and data_len == prefix + n
+        # string: 16-bit length, 1-byte characters, padded to 4 bytes
+        n = struct.unpack_from('<H', d, o)[0]
+        c[hex(auth), 'string exact'] += o + (2 + n + 3) // 4 * 4 == end
+    return c
+
+files = glob.glob('*/*.pcap.zst')
+total = collections.Counter()
+with concurrent.futures.ThreadPoolExecutor(8) as pool:
+    for c in pool.map(scan, files):
+        total.update(c)
+print(len(files), 'captures', dict(total))
+```
+
+</details>
+
+## 2026-12-24: Use `String32L` for the login password
+
+- **Upstream:** Not submitted
+- **Change:** [`9cca1ee`](https://github.com/amoeba/ACProtocol/commit/9cca1ee2d8d19b233db35b314d104fed9355c153), [#3](https://github.com/amoeba/ACProtocol/pull/3)
+- **Before:** [`protocol.xml` L5335](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5335), [`protocol.xml` L5414-L5416](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5414-L5416)
+
+`WString` was used for two different formats. This adds a `String32L` type for the password, so `WString` only means the UTF-16 one:
+
+| Type | Format | Used for |
+|---|---|---|
+| `String32L` (new) | 32-bit length of the rest, packed length, 1-byte characters | `Password` in `LoginRequestHeader` |
+| `WString` | Packed length, UTF-16 characters | Turbine chat names and text, and window titles (`Value_a` in `WindowProperty`) |
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Reads the password with `ReadString32L()` | [`PacketInboundLoginRequest.cs` L31-L32](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Packets/PacketInboundLoginRequest.cs#L31-L32), [`BinaryReaderExtensions.cs` L12-L39](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Common/Extensions/BinaryReaderExtensions.cs#L12-L39) |
+| GDLE | Reads a 32-bit length, a packed length, then that many bytes | [`Network.cpp` L844-L850](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/Network.cpp#L844-850) |
+| Chorizite | **Disagrees:** reads it with `ReadWString()`, which is UTF-16 | [`LoginRequestHeader.generated.cs` L65-L67](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/LoginRequestHeader.generated.cs#L65-L67), [`BinaryReaderExtensions.cs` L217-L227](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Extensions/BinaryReaderExtensions.cs#L217-L227) |
+| Pcaps | All 6 password logins fit exactly as a `String32L`, and none as a `WString`. **They aren't from retail servers** | Below |
+
+Chorizite's code comes from its own copy of the schema, which has the same mistake. The captures contradict it.
+
+**Password logins:** none of the retail captures have one. These 6 are [test logins in amoeba/gromnie](https://github.com/amoeba/gromnie/tree/24cbdab3ced812258d81937379bc52a6dedaf1f0/etc/data/packets). For example, the test account in `login_testing_testing.pcap` has the password `testing`:
+
+```
+08000000        8 bytes follow
+07              7 characters
+74657374696e67  "testing"
+```
+
+**Turbine chat is still a `WString`:** this shows that the two formats really are different. Every retail chat message fits exactly as a `WString`, and none fit as a `String32L`.
+
+| Blob type | Messages | Captures | Exact as `WString` | Fit `String32L` |
+|---|---|---|---|---|
+| 1 | 669,899 | 2,414 | 669,899 | 0 |
+| 3 | 6,969 | 737 | 6,969 | 0 |
+
+**Not proven:** the password's format in a retail capture. The closest evidence is [the ticket](#2026-12-24-use-string32l-for-the-login-ticket), which is in the same place in the login and is a `String32L` in all 3,028 retail ticket logins.
+
+<details>
+<summary>Password script (prints no account data)</summary>
+
+```python
+# Checks the layout of password logins. Prints no account data.
+# Run from etc/data/packets in amoeba/gromnie.
+import glob, struct
+
+for path in sorted(glob.glob('login_*.pcap')):
+    d = open(path, 'rb').read()
+    i = d.find(b'\x04\x001802\0\0')  # the protocol version, "1802"
+    size, auth = struct.unpack_from('<II', d, i + 8)
+    end, o = i + 12 + size, i + 24
+    for _ in range(2):  # Account and AccountToLoginAs, both `string`
+        n = struct.unpack_from('<H', d, o)[0]
+        o += (2 + n + 3) // 4 * 4
+    data_len, n = struct.unpack_from('<IB', d, o)  # String32L, under 128 characters
+    string32l = o + 4 + data_len == end and data_len == 1 + n
+    wstring = o + 1 + 2 * d[o] == end  # WString, under 128 characters
+    print(hex(auth), 'String32L exact:', string32l, 'WString exact:', wstring)
+```
+
+</details>
+
+<details>
+<summary>Turbine chat query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE OR REPLACE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE OR REPLACE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+-- Offset of the end of a WString: packed length, then UTF-16
+CREATE OR REPLACE MACRO wstring_end(h, o) AS
+  CASE WHEN b(h,o) < 128 THEN o + 1 + 2*b(h,o) ELSE o + 2 + 2*(256*(b(h,o)-128) + b(h,o+1)) END;
+
+SELECT type, count(*) AS messages, count(DISTINCT filename) AS captures,
+  count(*) FILTER (wstring_end(h, text) + 16 = size) AS wstring_exact,
+  count(*) FILTER (u32(h, first) + first + 4 <= size) AS string32l_fits
+FROM (SELECT filename, size, h, u32(h,8) AS type,
+        CASE u32(h,8) WHEN 1 THEN 44 ELSE 56 END AS first,
+        CASE u32(h,8) WHEN 1 THEN wstring_end(h,44) ELSE 56 END AS text
+      FROM (SELECT *, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+            WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7DE'::UINTEGER))
+WHERE type IN (1, 3) GROUP BY type ORDER BY type;
+```
+
+</details>
+
 ## 2026-12-22: Add S2C message `0xF7C2`
 
 - **Upstream:** Not submitted
