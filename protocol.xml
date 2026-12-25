@@ -2524,9 +2524,12 @@
 		</enum>
 		<enum name="EndTradeReason" parent="uint" text="The EndTradeReason identifies the reason trading was ended.">
 			<value value="0x00" name="Normal" />
+			<!-- (amoeba) ACE sends this for a normal close, and GDLE when the players are too far apart. Not in retail captures from January 2017 -->
 			<value value="0x01" name="Unknown1" />
 			<value value="0x02" name="EnteredCombat" />
+			<!-- (amoeba) GDLE's default. Not in retail captures from January 2017, so it may be TradeClosed cut short to one byte -->
 			<value value="0x51" name="Cancelled" />
+			<!-- (amoeba) Retail sent this for most closes. Same number as TradeClosed in WeenieError. ACE and GDLE don't send it -->
 			<value value="0x451" name="TradeClosed" />
 		</enum>
 		<enum name="TradeSide" parent="uint" text="The TradeSide identifies the side of the trade window.">
