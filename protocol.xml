@@ -2524,6 +2524,7 @@
 		</enum>
 		<enum name="EndTradeReason" parent="uint" text="The EndTradeReason identifies the reason trading was ended.">
 			<value value="0x00" name="Normal" />
+			<value value="0x01" name="Unknown1" />
 			<value value="0x02" name="EnteredCombat" />
 			<value value="0x51" name="Cancelled" />
 			<value value="0x451" name="TradeClosed" />
