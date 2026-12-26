@@ -15,6 +15,7 @@ Changes to `protocol.xml` in this fork, compared to [ACClientLib/ACProtocol](htt
 | GDLE | [`353cbab`](https://gitlab.com/Scribble/gdlenhanced/-/tree/353cbab52ef7da2b7063bc3e3f008461d8531693) |
 | Chorizite | [`ff7dffd`](https://github.com/Chorizite/Chorizite.ACProtocol/tree/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371). Its code is generated from its own copy of `protocol.xml`, so it can share a mistake with this one |
 | Upstream | [`3b3b70e`](https://github.com/ACClientLib/ACProtocol/tree/3b3b70eec42fe30dfe87628670287f790acdc921), for the schema before each change |
+| Retail client | The build of September 2013 (11.4186), unless an entry says that it's the 2015 one (11.6096). 2015 is the last build, and the one that players had when the captures were made. On 2026-12-26, all claims about the client were checked against the 2015 build too. Two were wrong, and are corrected in their entries. Decompiled code of both builds is in [acclient-AI-RE](https://github.com/Mag-nus/acclient-AI-RE/tree/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4) |
 | Pcaps | 4,257 captures from retail servers in January 2017: Darktide, Frostfell, Harvestgain, Leafcull, Morningthaw, Solclaim, Thistledown, Verdantine and WintersEbb |
 
 The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-ac-pcap). Run them from the folder that holds the server folders.
@@ -338,13 +339,11 @@ The 2015 client also calls it `Magic`, as listed [two entries up](#2026-12-26-ad
 
 The entry below has the query that counts the bits in `0x01B1`.
 
-**Not proven:** the captures show that `0x8` is used, but not what it means. The name rests on ACE. In the decompiled client, `ClientCombatSystem::HandleDefenderNotificationEvent` only tests 1, 2 and 4, so it doesn't show the player anything for `0x8`:
+The last retail client agrees with the name. The 2015 build shows "Overpower!" when `0x8` is set, both to the player who hits, in `ClientCombatSystem::HandleAttackerNotificationEvent` ([L408489](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L408489)), and to the player who is hit, in `HandleDefenderNotificationEvent` ([L409777](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L409777)). The 2013 build doesn't have this text, and ignores `0x8` ([L1178-L1182](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accui_misc/CombatSystem.c#L1178-L1182), [L2446-L2459](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accui_misc/CombatSystem.c#L2446-L2459)).
 
-```cpp
-  if ( attack_conditions & 4 )
-  if ( attack_conditions & 2 )
-    if ( attack_conditions & 1 )
-```
+**Corrected on 2026-12-26:** this entry said that the client shows nothing for `0x8`. That's only true of the 2013 build, which it was based on.
+
+**Not proven:** the captures show that `0x8` is used, but not what it means. The name rests on ACE and the client.
 
 <details>
 <summary>Query</summary>
@@ -396,14 +395,11 @@ FA060000          damage: 1786
 
 Alignment doesn't explain the last 4 bytes. The text at the start is padded to 4 bytes, so every field after it already ends on a multiple of 4.
 
-The retail client agrees. In its decompiled code, both handlers take a 64-bit percentage and 64-bit conditions:
+The retail client reads the percentage as 8 bytes too. For the conditions, it reads only the first 4 of the 8 bytes and ignores the rest. Both builds do this, in `UIQueueManager::ProcessNetBlobData` ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accui_misc/UIQueueManager.c#L1126-L1180), [2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L394701-L394758)). The functions that it then calls do take 64 bits ([attacker](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accui_misc/CombatSystem.c#L1059), [defender](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accui_misc/CombatSystem.c#L2207), both 2013), but they get the 4 bytes, extended to 8.
 
-```cpp
-void __thiscall ClientCombatSystem::HandleAttackerNotificationEvent(ClientCombatSystem *this, const AC1Legacy::PStringBase<char> *defenders_name, const DAMAGE_TYPE dtype, const long double php, const int hp, int critical, const __int64 attack_conditions)
-void __thiscall ClientCombatSystem::HandleDefenderNotificationEvent(ClientCombatSystem *this, const AC1Legacy::PStringBase<char> *attackers_name, const DAMAGE_TYPE dtype, const long double php, const int hp, const int part, const int critical, const __int64 attack_conditions)
-```
+**Corrected on 2026-12-26:** this entry said that the client supports 64-bit conditions. It took that from the handlers, not from the code that reads the message.
 
-**Not proven:** the upper half of the conditions is always 0, so the captures can't tell a `ulong` from a `uint` and 4 empty bytes. That rests on ACE, GDLE's `0x01B1` and the client.
+**Not proven:** the captures prove that the conditions take up 8 bytes. But the upper half is always 0, so they can't tell a `ulong` from a `uint` and 4 empty bytes, and neither can the client. That rests on ACE and GDLE's `0x01B1`.
 
 <details>
 <summary>Query</summary>
