@@ -21,6 +21,150 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Add `Overpower` to `AttackConditionsMask`
+
+- **Upstream:** Not submitted
+- **Change:** [`8519dcb`](https://github.com/amoeba/ACProtocol/commit/8519dcb1c063ffea968b725170cf87e3ff06d92f), [#25](https://github.com/amoeba/ACProtocol/pull/25)
+- **Before:** [`protocol.xml` L2480-L2484](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2480-L2484)
+
+`AttackConditionsMask` had no name for `0x8`, which retail servers set in some `0x01B2` messages. It's now `Overpower`. Nothing else changes.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Has `Overpower = 0x8`, and sets it for an attack that overpowers the target | [`AttackConditions.cs` L6-L13](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/AttackConditions.cs#L6-L13), [`DamageEvent.cs` L696-L697](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Entity/DamageEvent.cs#L696-L697) |
+| GDLE | Never sets `0x8`, and has no names for the values. It only sets 1, 2 and 4 | [`CombatFormulas.cpp` L580](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Support/CombatFormulas.cpp#L580), [L606](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Support/CombatFormulas.cpp#L606), [L634](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Support/CombatFormulas.cpp#L634), [L678](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Support/CombatFormulas.cpp#L678) |
+| Chorizite | Doesn't have `0x8` either | [`protocol.xml` L2526-L2530](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2526-L2530) |
+| Pcaps | 152 of 668,453 `0x01B2` messages have `0x8`, and none has a higher bit. No `0x01B1` message has `0x8` | Below |
+
+| Lowest byte of the conditions in `0x01B2` | Messages | Different attackers |
+|---|---|---|
+| `00` | 655,866 | 1,648 |
+| `01` | 11,822 | 462 |
+| `02` | 42 | 13 |
+| `04` | 544 | 69 |
+| `05` | 13 | 10 |
+| `06` | 14 | 8 |
+| `08` | 127 | 25 |
+| `09` | 2 | 2 |
+| `0C` | 23 | 8 |
+
+The entry below has the query that counts the bits in `0x01B1`.
+
+**Not proven:** the captures show that `0x8` is used, but not what it means. The name rests on ACE. In the decompiled client, `ClientCombatSystem::HandleDefenderNotificationEvent` only tests 1, 2 and 4, so it doesn't show the player anything for `0x8`:
+
+```cpp
+  if ( attack_conditions & 4 )
+  if ( attack_conditions & 2 )
+    if ( attack_conditions & 1 )
+```
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+
+SELECT hex(data[size - 7:size - 7]) AS lowest_byte, count(*) AS messages,
+  count(DISTINCT hex(data[17:18 + ('0x' || hex(data[18:18]) || hex(data[17:17]))::INT])) AS attackers
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER
+  AND hex(data[13:16]) = 'B2010000'
+GROUP BY lowest_byte ORDER BY lowest_byte;
+```
+
+</details>
+
+## 2026-12-26: Make the damage percentage and attack conditions of combat notifications 8 bytes
+
+- **Upstream:** Not submitted
+- **Change:** [`8a4e820`](https://github.com/amoeba/ACProtocol/commit/8a4e8200b3e123f63a9dfe5d77f6d3ee7ddde177), [#25](https://github.com/amoeba/ACProtocol/pull/25)
+- **Before:** [`protocol.xml` L2480](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2480), [L7571](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7571), [L7579](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7579)
+
+`Combat_HandleAttackerNotificationEvent` (`0x01B1`) and `Combat_HandleDefenderNotificationEvent` (`0x01B2`) were 8 bytes too short. `DamagePercent` is a `double`, not a `float`, and `AttackConditionsMask` is a `ulong`, not a `uint`. With the old layout, every field after the percentage was read from the wrong place. No other message uses `AttackConditionsMask`.
+
+**Breaking for generated code:** `DamagePercent` and the values of `AttackConditionsMask` now have 64-bit types. No names change.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes `(double)percent` and `(ulong)attackConditions` in both messages | [`GameEventAttackerNotification.cs` L11-L16](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventAttackerNotification.cs#L11-L16), [`GameEventDefenderNotification.cs` L12-L19](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventDefenderNotification.cs#L12-L19) |
+| GDLE | Writes a `double` in both messages. The conditions are a `uint64_t` in `0x01B1`. **Disagrees** about `0x01B2`, where they are a `uint32_t` followed by a `uint32_t` 0 with the comment "probably uint32_t align". The bytes are the same | [`Player.cpp` L1205-L1216](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/Player.cpp#L1205-1216), [L1222-L1235](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/Player.cpp#L1222-1235) |
+| Chorizite | Has `double` for the percentage. **Disagrees** about the conditions, which are still a `uint`, so its layout is 4 bytes too short | [`protocol.xml` L2526](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2526), [L7610-L7626](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7610-L7626) |
+| Pcaps | The new layout uses exactly all the bytes of all 1,633,018 messages, and the old one fits none | Below |
+
+| Message | Messages | Fit the old layout | Fit the new layout | Percentage from 0 to 1 | Damage / percentage is a whole number | No damage | Upper half of the conditions isn't 0 |
+|---|---|---|---|---|---|---|---|
+| `0x01B1` | 964,565 | 0 | 964,565 | 964,565 | 964,304 | 261 | 0 |
+| `0x01B2` | 668,453 | 0 | 668,453 | 668,453 | 630,582 | 37,871 | 0 |
+
+The damage divided by the percentage is the health of whoever was hit, so it should be a whole number. Read as a `double`, it is one in every message that has damage. For example, this is an `0x01B1` after the name:
+
+```
+01000000          type of damage: slashing
+9DEEE0884E74A13F  percentage: 0.0340904..., which is 1786 / 52390
+FA060000          damage: 1786
+01000000          critical hit
+0400000000000000  conditions: SneakAttack
+```
+
+Alignment doesn't explain the last 4 bytes. The text at the start is padded to 4 bytes, so every field after it already ends on a multiple of 4.
+
+The retail client agrees. In its decompiled code, both handlers take a 64-bit percentage and 64-bit conditions:
+
+```cpp
+void __thiscall ClientCombatSystem::HandleAttackerNotificationEvent(ClientCombatSystem *this, const AC1Legacy::PStringBase<char> *defenders_name, const DAMAGE_TYPE dtype, const long double php, const int hp, int critical, const __int64 attack_conditions)
+void __thiscall ClientCombatSystem::HandleDefenderNotificationEvent(ClientCombatSystem *this, const AC1Legacy::PStringBase<char> *attackers_name, const DAMAGE_TYPE dtype, const long double php, const int hp, const int part, const int critical, const __int64 attack_conditions)
+```
+
+**Not proven:** the upper half of the conditions is always 0, so the captures can't tell a `ulong` from a `uint` and 4 empty bytes. That rests on ACE, GDLE's `0x01B1` and the client.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+
+-- a little-endian double or uint of a blob, counted from 1
+CREATE MACRO f64(d, i) AS unhex(
+  hex(d[i+7:i+7]) || hex(d[i+6:i+6]) || hex(d[i+5:i+5]) || hex(d[i+4:i+4]) ||
+  hex(d[i+3:i+3]) || hex(d[i+2:i+2]) || hex(d[i+1:i+1]) || hex(d[i:i]))::BIT::DOUBLE;
+CREATE MACRO u32(d, i) AS
+  ('0x' || hex(d[i+3:i+3]) || hex(d[i+2:i+2]) || hex(d[i+1:i+1]) || hex(d[i:i]))::UBIGINT;
+
+WITH events AS (
+  SELECT data, size,
+    hex(data[14:14]) || hex(data[13:13]) AS event,
+    -- the type of damage comes after the text: its length, its bytes and the padding
+    17 + (('0x' || hex(data[18:18]) || hex(data[17:17]))::INT + 2 + 3) // 4 * 4 AS start
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER
+    AND hex(data[13:16]) IN ('B1010000', 'B2010000')
+), parts AS (
+  SELECT event,
+    size - start + 1 AS rest,
+    CASE event WHEN '01B1' THEN 20 ELSE 24 END AS old_layout,
+    CASE event WHEN '01B1' THEN 28 ELSE 32 END AS new_layout,
+    f64(data, start + 4) AS percent,
+    u32(data, start + 12) AS damage,
+    u32(data, size - 7) AS conditions,
+    u32(data, size - 3) AS upper_half
+  FROM events
+)
+SELECT event, count(*) AS messages,
+  count(*) FILTER (rest = old_layout) AS fit_old,
+  count(*) FILTER (rest = new_layout) AS fit_new,
+  count(*) FILTER (percent BETWEEN 0 AND 1) AS from_0_to_1,
+  min(percent) AS lowest, max(percent) AS highest,
+  -- the damage divided by the percentage is the target's health, a whole number
+  count(*) FILTER (percent > 0 AND abs(damage / percent - round(damage / percent)) < 0.001) AS whole_health,
+  count(*) FILTER (damage = 0 OR percent = 0) AS no_damage,
+  count(*) FILTER (conditions & 8 = 8) AS bit_8,
+  count(*) FILTER (conditions > 15) AS other_bits,
+  count(*) FILTER (upper_half <> 0) AS upper_half_used
+FROM parts GROUP BY event ORDER BY event;
+```
+
+</details>
+
 ## 2026-12-26: Swap the names of `Writing_BookAddPage` and `Writing_BookData`
 
 - **Upstream:** Not submitted
