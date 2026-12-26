@@ -21,6 +21,64 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Swap the names of `Writing_BookAddPage` and `Writing_BookData`
+
+- **Upstream:** Not submitted
+- **Change:** [`38692f5`](https://github.com/amoeba/ACProtocol/commit/38692f5edd6b10d9e15171a41d5cc2dc05cb8467), [#23](https://github.com/amoeba/ACProtocol/pull/23)
+- **Before:** [`protocol.xml` L332-L334](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L332-L334), [L7072](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7072), [L7080](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7080)
+
+The names of two actions about books were the wrong way round. `0x00AC` adds a page and `0x00AA` asks for the whole book again, which is what their descriptions already said. Only the names change: each number keeps its description and its field.
+
+**Breaking for generated code:** `Writing_BookAddPage` is now `0x00AC` instead of `0x00AA`, and `Writing_BookData` is now `0x00AA` instead of `0x00AC`. Code that uses the old names still compiles, as both have the same field, but then means the other action.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | `0x00AA` is `BookData`, and `0x00AC` is `BookAddPage`, which it answers with `BookAddPageResponse` | [`GameActionType.cs` L60-L62](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/GameActionType.cs#L60-L62), [`GameActionBookAddPage.cs` L7-L14](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/Actions/GameActionBookAddPage.cs#L7-L14), [`Player_Book.cs` L79-L89](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/Player_Book.cs#L79-L89) |
+| GDLE | **Disagrees:** has the old names. It ignores both actions, so nothing there depends on which is which. Its comment on `BOOK_DATA` (`0x00AC`), "Request update to book data", doesn't fit the captures | [`GameEnums.h` L4126-L4128](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L4126-4128), [`ClientEvents.cpp` L2962-L2976](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L2962-2976) |
+| Chorizite | **Disagrees:** has the old names, with the same descriptions as the old schema | [`protocol.xml` L337-L339](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L337-L339), [L7114](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7114), [L7122](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7122) |
+| Pcaps | All 28 `0x00AC` actions were followed by `Writing_BookAddPageResponse` (`0x00B6`) for the same book within 5 seconds. `0x00AA` is in no capture | Below |
+
+| Message | Messages | Captures | Size | With the other one for the same book within 5 seconds |
+|---|---|---|---|---|
+| `0x00AC` (action) | 28 | 20 | 16 bytes, all of them | 28 |
+| `0x00B6` (event) | 28 | 20 | 28 bytes, all of them | 28 |
+| `0x00AA` (action) | 0 | 0 | | |
+
+The retail client agrees. In `CM_Writing.cpp` of its decompiled code, `Event_BookAddPage` sends 172 (`0xAC`) and `Event_BookData` sends 170 (`0xAA`):
+
+```cpp
+bool __cdecl CM_Writing::Event_BookAddPage(unsigned int i_objectID)
+  *(_DWORD *)buf = 172;
+
+bool __cdecl CM_Writing::Event_BookData(unsigned int i_objectID)
+  *(_DWORD *)buf = 170;
+```
+
+**Not proven:** no capture has `0x00AA`, so its name rests on ACE and the client.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE TEMP TABLE books AS
+  SELECT filename, ts, size, opcode = '0xF7B0'::UINTEGER AS answer,
+    CASE WHEN answer THEN 'B6' ELSE hex(data[9:9]) END AS kind,
+    CASE WHEN answer THEN hex(data[17:20]) ELSE hex(data[13:16]) END AS book
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated
+    AND ((opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = 'B6000000')
+      OR (opcode = '0xF7B1'::UINTEGER AND hex(data[9:12]) IN ('AA000000', 'AC000000')));
+SELECT kind, count(*) AS messages, count(DISTINCT filename) AS captures, min(size), max(size),
+  count(*) FILTER (EXISTS (SELECT 1 FROM books o WHERE o.answer <> b.answer
+    AND o.filename = b.filename AND o.book = b.book
+    AND CASE WHEN b.answer THEN b.ts - o.ts ELSE o.ts - b.ts END
+      BETWEEN INTERVAL 0 SECOND AND INTERVAL 5 SECOND)) AS paired
+FROM books b GROUP BY kind ORDER BY kind;
+```
+
+</details>
+
 ## 2026-12-26: Make the stamp of a trade a `double`
 
 - **Upstream:** Not submitted
