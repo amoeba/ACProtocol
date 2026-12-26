@@ -1975,7 +1975,7 @@
 			<value value="0x46" name="DualWieldCombat" />
 			<value value="0x47" name="ThrownWeaponCombat" />
 			<value value="0x48" name="Graze" />
-			<value value="0x49" name="Magi" />
+			<value value="0x49" name="Magic" />
 			<value value="0x4A" name="Hop" />
 			<value value="0x4B" name="Jumpup" />
 			<value value="0x4C" name="Cheer" />
