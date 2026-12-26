@@ -21,6 +21,54 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Add `Slot` to the `Trade_AddToTrade` event
+
+- **Upstream:** Not submitted
+- **Change:** [`b66aea3`](https://github.com/amoeba/ACProtocol/commit/b66aea3c1ad9b51b82bbf32c3b604d148e3c3508), [#20](https://github.com/amoeba/ACProtocol/pull/20)
+- **Before:** [`protocol.xml` L7626-L7629](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7626-L7629)
+
+The event had the item and the side of the window, but not the slot that the item goes in, which is the last 4 bytes. A server that writes the old layout sends a message that's too short. Its description also said that it removes an item, and was copied from `Trade_RemoveFromTrade`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes a third `uint`, always 0, with the comment "location / slot" | [`GameEventAddToTrade.cs` L10-L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventAddToTrade.cs#L10-L12) |
+| GDLE | Writes a third `uint32_t`, always 0 | [`TradeManager.cpp` L95-L106](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/TradeManager.cpp#L95-106) |
+| Chorizite | **Disagrees:** doesn't have it, like the old schema | [`protocol.xml` L7668-L7671](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7668-L7671) |
+| Pcaps | All 16,153 messages have the 4 bytes | Below |
+
+| Size | Side | Slot | Messages | Captures |
+|---|---|---|---|---|
+| 28 | 2 | 0 | 14,163 | 101 |
+| 28 | 1 | 0 | 1,990 | 135 |
+
+The size is 16 bytes of header, then the item, the side and the slot. The old layout has 24 bytes, so no message fits it.
+
+The decompiled client reads three values, and calls the last one `loc`. From `CM_Trade::DispatchUI_Recv_AddToTrade`:
+
+```cpp
+    result = ClientTradeSystem::Handle_Trade__Recv_AddToTrade(
+               v2,
+               *((_DWORD *)buf + 1),
+               *((_DWORD *)buf + 2),
+               *((_DWORD *)buf + 3));
+```
+
+**Not proven:** a slot other than 0. No capture has one.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+SELECT size, hex(data[21:24]) AS side, hex(data[25:28]) AS slot,
+  count(*) AS messages, count(DISTINCT filename) AS captures
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = '00020000'
+GROUP BY ALL ORDER BY messages DESC;
+```
+
+</details>
+
 ## 2026-12-25: Add `Graze` and `Magic` to `StanceMode`
 
 - **Upstream:** Not submitted
