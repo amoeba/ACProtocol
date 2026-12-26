@@ -131,6 +131,223 @@ FROM last WHERE NOT registers;
 
 </details>
 
+## 2026-12-26: Add the lists of items to `Trade`
+
+- **Upstream:** Not submitted
+- **Change:** [`d6b2923`](https://github.com/amoeba/ACProtocol/commit/d6b292300b324bb279275d6a044165bcb144b070), [#21](https://github.com/amoeba/ACProtocol/pull/21)
+- **Before:** [`protocol.xml` L6341-L6348](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6341-L6348)
+
+`Trade`, which the client sends when a player accepts, ends with two lists: what the player offers, and what the other player offers. The schema didn't have them, so a server couldn't check that both players agree on the same items.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Doesn't read them. It reads the fields before them and ignores the rest | [`GameActionAcceptTrade.cs` L11-L18](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/Actions/GameActionAcceptTrade.cs#L11-L18) |
+| GDLE | Doesn't read any of `Trade` | [`ClientEvents.cpp` L3310-L3318](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L3310-3318) |
+| Chorizite | **Disagrees:** doesn't have them, like the old schema | [`protocol.xml` L6383-L6390](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6383-L6390) |
+| Pcaps | All 335 messages fit exactly with the lists, and none without | Below |
+
+| Messages | Captures | Fit with the lists | Fit without | Most items offered | Most items asked for |
+|---|---|---|---|---|---|
+| 335 | 109 | 335 | 0 | 48 | 48 |
+
+The size is 12 bytes of header, 28 bytes of fields, and for each list 4 bytes for its length and 8 for each item.
+
+The decompiled client writes both lists at the end. From `Trade::Pack`:
+
+```cpp
+    *v9 = v3->_p_accepted;
+    *addr = (char *)*addr + 4;
+    v3->_self_list.Pack((PackObj *)v3 + 1, addr, size);
+    v3->_partner_list.Pack((PackObj *)v3 + 5, addr, size);
+```
+
+Both are `PackableList<ContentProfile>` in its `Trade` struct.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO u32(d, i) AS ('0x' || hex(d[i+3:i+3]) || hex(d[i+2:i+2]) || hex(d[i+1:i+1]) || hex(d[i:i]))::UINTEGER::INTEGER;
+WITH accepts AS (
+  SELECT filename, size, data, u32(data, 41) AS offered
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER AND hex(data[9:12]) = 'FA010000'
+), lists AS (
+  SELECT *, u32(data, 45 + 8 * offered) AS asked FROM accepts
+)
+SELECT count(*) AS messages, count(DISTINCT filename) AS captures,
+  count(*) FILTER (size = 48 + 8 * offered + 8 * asked) AS fits_with_lists,
+  count(*) FILTER (size = 40) AS fits_without,
+  max(offered) AS most_offered, max(asked) AS most_asked
+FROM lists;
+```
+
+</details>
+
+## 2026-12-26: Add `Slot` to the `Trade_AddToTrade` event
+
+- **Upstream:** Not submitted
+- **Change:** [`b66aea3`](https://github.com/amoeba/ACProtocol/commit/b66aea3c1ad9b51b82bbf32c3b604d148e3c3508), [#20](https://github.com/amoeba/ACProtocol/pull/20)
+- **Before:** [`protocol.xml` L7626-L7629](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7626-L7629)
+
+The event had the item and the side of the window, but not the slot that the item goes in, which is the last 4 bytes. A server that writes the old layout sends a message that's too short. Its description also said that it removes an item, and was copied from `Trade_RemoveFromTrade`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes a third `uint`, always 0, with the comment "location / slot" | [`GameEventAddToTrade.cs` L10-L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventAddToTrade.cs#L10-L12) |
+| GDLE | Writes a third `uint32_t`, always 0 | [`TradeManager.cpp` L95-L106](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/TradeManager.cpp#L95-106) |
+| Chorizite | **Disagrees:** doesn't have it, like the old schema | [`protocol.xml` L7668-L7671](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7668-L7671) |
+| Pcaps | All 16,153 messages have the 4 bytes | Below |
+
+| Size | Side | Slot | Messages | Captures |
+|---|---|---|---|---|
+| 28 | 2 | 0 | 14,163 | 101 |
+| 28 | 1 | 0 | 1,990 | 135 |
+
+The size is 16 bytes of header, then the item, the side and the slot. The old layout has 24 bytes, so no message fits it.
+
+The decompiled client reads three values, and calls the last one `loc`. From `CM_Trade::DispatchUI_Recv_AddToTrade`:
+
+```cpp
+    result = ClientTradeSystem::Handle_Trade__Recv_AddToTrade(
+               v2,
+               *((_DWORD *)buf + 1),
+               *((_DWORD *)buf + 2),
+               *((_DWORD *)buf + 3));
+```
+
+**Not proven:** a slot other than 0. No capture has one.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+SELECT size, hex(data[21:24]) AS side, hex(data[25:28]) AS slot,
+  count(*) AS messages, count(DISTINCT filename) AS captures
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = '00020000'
+GROUP BY ALL ORDER BY messages DESC;
+```
+
+</details>
+
+## 2026-12-26: Add `Writing_BookModifyPageResponse`
+
+- **Upstream:** Not submitted
+- **Change:** [`ff4d2b1`](https://github.com/amoeba/ACProtocol/commit/ff4d2b1bd225ba5dae5505bfcd52d9581dc5ea07), [#18](https://github.com/amoeba/ACProtocol/pull/18)
+- **Before:** [`protocol.xml` L189-L190](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L189-L190) and [L7456](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7456), which it goes before
+
+Servers answer each edited page (`Writing_BookModifyPage`, action `0x00AB`) with event `0x00B5`, which the schema didn't have. It has the book, the page and whether it worked, like the answers to adding and deleting a page (`0x00B6` and `0x00B7`).
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Sends it after each edit, with these fields | [`GameEventType.cs` L22](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/GameEventType.cs#L22), [`GameEventBookModifyPageResponse.cs` L7-L13](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventBookModifyPageResponse.cs#L7-L13), [`Player_Book.cs` L99](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/Player_Book.cs#L99) |
+| GDLE | Doesn't have it: it ignores edits, so it never answers them | [`ClientEvents.cpp` L2967-L2971](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L2967-2971) |
+| Chorizite | Doesn't have it, like the old schema | [`protocol.xml` L194-L195](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L194-L195) |
+| Pcaps | 246 retail messages in 40 captures, one for each of the 246 edits, always with the same book and page. All are 12 bytes after the event's opcode, and all say that it worked | Below |
+
+| Answers | Captures | Size | Success = 1 | Edits | Answers to the same book and page as an edit in the 30 seconds before |
+|---|---|---|---|---|---|
+| 246 | 40 | 28 bytes, all of them | 246 | 246 | 246 |
+
+The 28 bytes are 16 of header, up to and including the event's opcode, and 12 of these fields.
+
+**Not proven:** the name is ACE's. The captures never have a failed edit, so they don't show what servers sent for one. The retail client's `UIQueueManager.cpp` has no case for this event; it goes from `case 0xB4u:` straight to `case 0xB6u:`.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE TEMP TABLE pages AS
+  SELECT filename, ts, size, opcode = '0xF7B0'::UINTEGER AS answer,
+    CASE WHEN answer THEN hex(data[17:24]) ELSE hex(data[13:20]) END AS book_and_page,
+    hex(data[25:28]) AS success
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated
+    AND ((opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = 'B5000000')
+      OR (opcode = '0xF7B1'::UINTEGER AND hex(data[9:12]) = 'AB000000'));
+SELECT count(*) AS answers, count(DISTINCT filename) AS captures, min(size), max(size),
+  count(*) FILTER (success = '01000000') AS success,
+  (SELECT count(*) FROM pages WHERE NOT answer) AS edits,
+  count(*) FILTER (EXISTS (SELECT 1 FROM pages e WHERE NOT e.answer AND e.filename = p.filename
+    AND e.book_and_page = p.book_and_page AND e.ts BETWEEN p.ts - INTERVAL 30 SECOND AND p.ts)) AS after_that_edit
+FROM pages p WHERE answer;
+```
+
+</details>
+
+## 2026-12-25: Use `CombatUse` for how items are used in combat
+
+- **Upstream:** Not submitted
+- **Change:** [`e3a9dcd`](https://github.com/amoeba/ACProtocol/commit/e3a9dcde0230d732817aa06606a6377e6f5c50a2), [#17](https://github.com/amoeba/ACProtocol/pull/17)
+- **Before:** [`protocol.xml` L6139](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6139), [L6270](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6270)
+
+The field `CombatUse` in `PublicWeenieDesc` and `OldPublicWeenieDesc` had the type `WieldType`, which has no 3 or 5 and calls a shield `Clothing`. Ammunition and two-handed weapons couldn't be read by strict readers. The schema already had an enum called `CombatUse` with the right values, for the object property, so the fields now use that.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes `CombatUse`: 1 is melee, 2 missile, 3 ammo, 4 shield and 5 two-handed | [`CombatUse.cs`](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/CombatUse.cs#L3-L11), [`WorldObject_Networking.cs` L116-L117](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/WorldObject_Networking.cs#L116-L117) |
+| GDLE | Reads and writes `COMBAT_USE`, which has the same 5 values and `OFFHAND` as 6 | [`GameEnums.h` L1742-L1752](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L1742-1752), [`PublicWeenieDesc.cpp` L113](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L113), [L259](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L259) |
+| Chorizite | **Disagrees:** reads the field as `WieldType`, from its own copy of the schema. It also has `CombatUse` with ACE's values | [`protocol.xml` L6181](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6181), [L5245-L5252](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5245-L5252) |
+| Pcaps | Each value goes with exactly one kind of slot | Below |
+
+These are the values in `Item_CreateObject`, and the slots that the same messages say the item fits in. The names of the slots are from ACE's [`EquipMask.cs`](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/EquipMask.cs#L32-L37).
+
+| Value | Name | Slot | Messages | Captures |
+|---|---|---|---|---|
+| 1 | `Melee` | `0x100000`, melee weapon | 157,781 | 2,725 |
+| 2 | `Missile` | `0x400000`, missile weapon | 221,407 | 1,854 |
+| 3 | `Ammo` | `0x800000`, ammunition | 103 | 43 |
+| 4 | `Shield` | `0x200000`, shield | 19,110 | 1,215 |
+| 5 | `TwoHanded` | `0x2000000`, two-handed | 1,792 | 382 |
+
+To keep the query simple, it leaves out objects with changed palettes, textures or models, and those with a plural name, movement or children.
+
+**Not proven:** `OldPublicWeenieDesc`. The query only covers `PublicWeenieDesc`, and ACE doesn't have the old one. GDLE reads both as [`COMBAT_USE`](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/OldPublicWeenieDesc.cpp#L98).
+
+**Left as is:** nothing uses `WieldType` anymore. GDLE's `OFFHAND` isn't in `CombatUse`. The query didn't find it either.
+
+**Breaking for generated code:** the type of the two fields changes.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO le16(h, o) AS ('0x' || substr(h, (o*2+3)::INT, 2) || substr(h, (o*2+1)::INT, 2))::UINTEGER;
+CREATE MACRO le32(h, o) AS (le16(h, o+2) << 16) | le16(h, o);
+CREATE MACRO align4(o) AS (o + 3) // 4 * 4;
+-- The size of a packed number: 2 bytes, or 4 if the top bit is set
+CREATE MACRO packed(h, o) AS CASE WHEN le16(h, o) >= 32768 THEN 4 ELSE 2 END;
+CREATE TEMP TABLE objects AS
+  SELECT filename, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF745'::UINTEGER
+    AND data[9:12] = '\x11\x00\x00\x00'::BLOB  -- no palettes, textures or models
+    AND le32(hex(data[13:16]), 0) & 65600 = 0; -- no movement or children
+CREATE TEMP TABLE headers AS
+  SELECT filename, h, align4(20 + 4 * bit_count(f & 424835) + 32 * ((f >> 15) & 1)
+    + 8 * ((f >> 5) & 1) + 12 * bit_count(f & 28) + 18) AS o
+  FROM (SELECT *, le32(h, 12) AS f FROM objects);
+CREATE TEMP TABLE names AS
+  SELECT *, le32(h, o) AS header, align4(o + 6 + le16(h, o + 4)) AS n FROM headers;
+CREATE TEMP TABLE behaviors AS
+  SELECT *, n + packed(h, n) + packed(h, n + packed(h, n)) + 4 AS b FROM names
+  WHERE (header & 512) > 0 AND (header & 1) = 0;
+CREATE TEMP TABLE uses AS
+  SELECT *, align4(b + 4) + 4 * ((le32(h, b) >> 26) & 1) + bit_count(header & 6)
+    + 2 * ((header >> 8) & 1) + 4 * bit_count(header & 524472) AS c FROM behaviors;
+SELECT le16(h, c) & 255 AS combat_use,
+  CASE WHEN (header & 65536) > 0 THEN printf('0x%x', le32(h, c + 1 + 2 * bit_count(header & 15360)
+    + 4 * bit_count(header & 49152))) END AS valid_slots,
+  count(*) AS messages, count(DISTINCT filename) AS captures
+FROM uses GROUP BY ALL ORDER BY ALL;
+```
+
+</details>
+
 ## 2026-12-25: Add `Graze` and `Magic` to `StanceMode`
 
 - **Upstream:** Not submitted
