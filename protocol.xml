@@ -2879,9 +2879,7 @@
 			<value name="Baelzharon" value="Free" />
 		</enum>
 		<enum name="PortalBitmask" parent="int">
-			<!-- (amoeba): Commented out since it collides with NotPassable. -->
-			<!-- <value name="Undef" value="0x00" /> -->
-			<value name="NotPassable" value="0x00" />
+			<value name="Undef" value="0x00" text="Upstream also has this as NotPassable" />
 			<value name="Unrestricted" value="0x01" />
 			<value name="NoPk" value="0x02" />
 			<value name="NoPKLite" value="0x04" />
