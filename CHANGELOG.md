@@ -21,6 +21,178 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Make the stamp of a trade a `double`
+
+- **Upstream:** Not submitted
+- **Change:** [`7fb2f07`](https://github.com/amoeba/ACProtocol/commit/7fb2f07ac37da32f6342d966dc285f5c41d949ca), [#19](https://github.com/amoeba/ACProtocol/pull/19)
+- **Before:** [`protocol.xml` L6343](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6343), [L7618](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7618)
+
+The stamp says which trade a message is about: the server sends it in `Trade_RegisterTrade`, and the client sends it back when a player accepts. It's a time in seconds, but the schema had it as a `long` in the event and as a `ulong` called `Sequence` in `Trade`. Both are now a `double` called `Stamp`.
+
+**Breaking for generated code:** `Trade.Sequence` is now `Trade.Stamp`, and both fields have a new type.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Reads a `double` called `tradeStamp`. It always sends 0, whose bytes are the same for all three types | [`GameActionAcceptTrade.cs` L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/Actions/GameActionAcceptTrade.cs#L12), [`GameEventRegisterTrade.cs` L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventRegisterTrade.cs#L12) |
+| GDLE | Sends its current time as a `double` | [`TradeManager.cpp` L15-L21](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/TradeManager.cpp#L15-21) |
+| Chorizite | **Disagrees:** has the old types | [`protocol.xml` L6385](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6385), [L7660](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7660) |
+| Pcaps | As a `double`, the stamp goes up by 0.999 to 1.000 for each second, on all 9 servers | Below |
+
+| Server | `Trade_RegisterTrade` messages | Increase per second |
+|---|---|---|
+| Darktide | 18 | 0.999715 |
+| Frostfell | 136 | 0.999091 |
+| Harvestgain | 120 | 0.999133 |
+| Leafcull | 28 | 0.999557 |
+| Morningthaw | 32 | 0.999456 |
+| Solclaim | 40 | 0.999462 |
+| Thistledown | 17 | 0.999512 |
+| Verdantine | 103 | 0.999806 |
+| WintersEbb | 9 | 0.999494 |
+
+327 of the 335 `Trade_AcceptTrade` messages have the stamp of the last `Trade_RegisterTrade`. Of the other 8, 6 have -1, which the client sends when its lists don't match, and 2 are from captures that started in the middle of a trade.
+
+The decompiled client has a `long double`, which is 8 bytes there. From `CM_Trade::DispatchUI_Recv_RegisterTrade`, and the `Trade` struct:
+
+```cpp
+               *(long double *)((char *)buf + 12));
+```
+
+```cpp
+  long double _stamp;
+```
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO u64(d, i) AS ('0x' || hex(d[i+7:i+7]) || hex(d[i+6:i+6]) || hex(d[i+5:i+5]) || hex(d[i+4:i+4]) || hex(d[i+3:i+3]) || hex(d[i+2:i+2]) || hex(d[i+1:i+1]) || hex(d[i:i]))::UBIGINT;
+-- The value of a double from its bits.
+CREATE MACRO f64(b) AS (1 + (b % 4503599627370496) / 4503599627370496.0::DOUBLE) * pow(2, (b // 4503599627370496) - 1023);
+CREATE TEMP TABLE m AS
+  SELECT filename, ts, opcode = '0xF7B0'::UINTEGER AS registers,
+    CASE WHEN registers THEN u64(data, 25) ELSE u64(data, 17) END AS stamp
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated
+    AND ((opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = 'FD010000')
+      OR (opcode = '0xF7B1'::UINTEGER AND hex(data[9:12]) = 'FA010000'));
+-- How much the stamps go up in each second, on each server.
+SELECT split_part(filename, '/', -2) AS server, count(*) AS trades,
+  round(regr_slope(f64(stamp), epoch(ts)), 6) AS per_second
+FROM m WHERE registers GROUP BY ALL ORDER BY server;
+WITH last AS (
+  SELECT *, last_value(CASE WHEN registers THEN stamp END IGNORE NULLS) OVER (PARTITION BY filename ORDER BY ts) AS registered FROM m
+)
+SELECT count(*) AS accepts, count(registered) AS after_register, count(*) FILTER (stamp = registered) AS same_stamp,
+  count(*) FILTER (stamp = 13830554455654793216) AS minus_one
+FROM last WHERE NOT registers;
+```
+
+</details>
+
+## 2026-12-26: Add the lists of items to `Trade`
+
+- **Upstream:** Not submitted
+- **Change:** [`9c22d93`](https://github.com/amoeba/ACProtocol/commit/9c22d933b1d2d03d64243c5f9e257524ec271cd1), [#19](https://github.com/amoeba/ACProtocol/pull/19)
+- **Before:** [`protocol.xml` L6341-L6348](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6341-L6348)
+
+`Trade`, which the client sends when a player accepts, ends with two lists: what the player offers, and what the other player offers. The schema didn't have them, so a server couldn't check that both players agree on the same items.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Doesn't read them. It reads the fields before them and ignores the rest | [`GameActionAcceptTrade.cs` L11-L18](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/Actions/GameActionAcceptTrade.cs#L11-L18) |
+| GDLE | Doesn't read any of `Trade` | [`ClientEvents.cpp` L3310-L3318](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L3310-3318) |
+| Chorizite | **Disagrees:** doesn't have them, like the old schema | [`protocol.xml` L6383-L6390](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6383-L6390) |
+| Pcaps | All 335 messages fit exactly with the lists, and none without | Below |
+
+| Messages | Captures | Fit with the lists | Fit without | Most items offered | Most items asked for |
+|---|---|---|---|---|---|
+| 335 | 109 | 335 | 0 | 48 | 48 |
+
+The size is 12 bytes of header, 28 bytes of fields, and for each list 4 bytes for its length and 8 for each item.
+
+The decompiled client writes both lists at the end. From `Trade::Pack`:
+
+```cpp
+    *v9 = v3->_p_accepted;
+    *addr = (char *)*addr + 4;
+    v3->_self_list.Pack((PackObj *)v3 + 1, addr, size);
+    v3->_partner_list.Pack((PackObj *)v3 + 5, addr, size);
+```
+
+Both are `PackableList<ContentProfile>` in its `Trade` struct.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO u32(d, i) AS ('0x' || hex(d[i+3:i+3]) || hex(d[i+2:i+2]) || hex(d[i+1:i+1]) || hex(d[i:i]))::UINTEGER::INTEGER;
+WITH accepts AS (
+  SELECT filename, size, data, u32(data, 41) AS offered
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER AND hex(data[9:12]) = 'FA010000'
+), lists AS (
+  SELECT *, u32(data, 45 + 8 * offered) AS asked FROM accepts
+)
+SELECT count(*) AS messages, count(DISTINCT filename) AS captures,
+  count(*) FILTER (size = 48 + 8 * offered + 8 * asked) AS fits_with_lists,
+  count(*) FILTER (size = 40) AS fits_without,
+  max(offered) AS most_offered, max(asked) AS most_asked
+FROM lists;
+```
+
+</details>
+
+## 2026-12-26: Add `Slot` to the `Trade_AddToTrade` event
+
+- **Upstream:** Not submitted
+- **Change:** [`b66aea3`](https://github.com/amoeba/ACProtocol/commit/b66aea3c1ad9b51b82bbf32c3b604d148e3c3508), [#19](https://github.com/amoeba/ACProtocol/pull/19)
+- **Before:** [`protocol.xml` L7626-L7629](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7626-L7629)
+
+The event had the item and the side of the window, but not the slot that the item goes in, which is the last 4 bytes. A server that writes the old layout sends a message that's too short. Its description also said that it removes an item, and was copied from `Trade_RemoveFromTrade`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes a third `uint`, always 0, with the comment "location / slot" | [`GameEventAddToTrade.cs` L10-L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventAddToTrade.cs#L10-L12) |
+| GDLE | Writes a third `uint32_t`, always 0 | [`TradeManager.cpp` L95-L106](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/TradeManager.cpp#L95-106) |
+| Chorizite | **Disagrees:** doesn't have it, like the old schema | [`protocol.xml` L7668-L7671](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7668-L7671) |
+| Pcaps | All 16,153 messages have the 4 bytes | Below |
+
+| Size | Side | Slot | Messages | Captures |
+|---|---|---|---|---|
+| 28 | 2 | 0 | 14,163 | 101 |
+| 28 | 1 | 0 | 1,990 | 135 |
+
+The size is 16 bytes of header, then the item, the side and the slot. The old layout has 24 bytes, so no message fits it.
+
+The decompiled client reads three values, and calls the last one `loc`. From `CM_Trade::DispatchUI_Recv_AddToTrade`:
+
+```cpp
+    result = ClientTradeSystem::Handle_Trade__Recv_AddToTrade(
+               v2,
+               *((_DWORD *)buf + 1),
+               *((_DWORD *)buf + 2),
+               *((_DWORD *)buf + 3));
+```
+
+**Not proven:** a slot other than 0. No capture has one.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+SELECT size, hex(data[21:24]) AS side, hex(data[25:28]) AS slot,
+  count(*) AS messages, count(DISTINCT filename) AS captures
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = '00020000'
+GROUP BY ALL ORDER BY messages DESC;
+```
+
+</details>
+
 ## 2026-12-25: Add `Graze` and `Magic` to `StanceMode`
 
 - **Upstream:** Not submitted
