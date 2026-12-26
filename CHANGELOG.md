@@ -67,6 +67,8 @@ if ( i_toPack.id > 0x7FFF )
 
 **Not proven:** the exact limit for icons from captures alone, since none has an icon from `0x3789` to `0x4A3F`. Parts, which are packed by the same function, narrow it down: `0x3FD8` takes 2 bytes, and `0x4001` takes 4.
 
+The query counts `HookItemTypes` as 4 bytes, which is what [ACE](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/WorldObject_Networking.cs#L195-L196) and [GDLE](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L314-315) write. The schema's 2 bytes are a separate mistake. It doesn't affect these numbers, since none of these items have the field.
+
 <details>
 <summary>Query</summary>
 
@@ -95,6 +97,7 @@ CREATE TEMP TABLE more AS
     has(u32(h, icon + packed_size(h, icon) + 4), '0x04000000') AS has_flags2
   FROM (SELECT *, class + packed_size(h, class) AS icon FROM item);
 -- Then the optional fields. The overlay comes after all of these, then the underlay
+-- HookItemTypes (0x20000000) counts as 4 bytes, as servers send it. The schema has 2
 CREATE TEMP TABLE overlay AS
   SELECT *, CASE WHEN has_flags2 THEN u32(h, rest) ELSE 0 END AS flags2,
     p + CASE WHEN has(flags, '0x1') THEN text_size(h, p) ELSE 0 END
