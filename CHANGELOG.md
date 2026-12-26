@@ -38,7 +38,7 @@ The stamp says which trade a message is about: the server sends it in `Trade_Reg
 | Chorizite | **Disagrees:** has the old types | [`protocol.xml` L6385](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6385), [L7660](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7660) |
 | Pcaps | As a `double`, the stamp goes up by 0.999 to 1.000 for each second, on all 9 servers | Below |
 
-In all retail captures, the 503 stamps are between 393,137,154 and 671,899,546 as a `double`, which is 12.5 to 21.3 years in seconds. As a `long`, they're all around 4,737,000,000,000,000,000. These are the first five trades of one capture, with how much each value went up:
+In all retail captures, the 503 stamps are between 393,137,154 and 671,899,546 as a `double`, which is 12.5 to 21.3 years in seconds. As a `long`, they're all around 4,737,000,000,000,000,000. These are the five trades of one capture, with how much each value went up:
 
 | Seconds since the last one, by the capture's clock | As a `double` | Went up by | As a `long` | Went up by |
 |---|---|---|---|---|
@@ -91,6 +91,14 @@ CREATE TEMP TABLE m AS
   WHERE problem IS NULL AND NOT repeated
     AND ((opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = 'FD010000')
       OR (opcode = '0xF7B1'::UINTEGER AND hex(data[9:12]) = 'FA010000'));
+SELECT min(f64(stamp)), max(f64(stamp)), count(*) FROM m WHERE registers;
+-- The trades of one capture, one after another, with both types.
+SELECT round(epoch(ts) - epoch(lag(ts) OVER w), 3) AS seconds,
+  round(f64(stamp), 3) AS as_double, round(f64(stamp) - lag(f64(stamp)) OVER w, 3) AS double_diff,
+  stamp AS as_long, stamp::HUGEINT - lag(stamp) OVER w AS long_diff
+FROM m WHERE registers AND filename = (
+  SELECT filename FROM m WHERE registers GROUP BY 1 HAVING count(*) BETWEEN 4 AND 6 ORDER BY 1 LIMIT 1
+) WINDOW w AS (ORDER BY ts);
 -- How much the stamps go up in each second, on each server.
 SELECT split_part(filename, '/', -2) AS server, count(*) AS trades,
   round(regr_slope(f64(stamp), epoch(ts)), 6) AS per_second
