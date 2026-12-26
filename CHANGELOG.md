@@ -21,6 +21,75 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-25: Use `CombatUse` for how items are used in combat
+
+- **Upstream:** Not submitted
+- **Change:** [`e3a9dcd`](https://github.com/amoeba/ACProtocol/commit/e3a9dcde0230d732817aa06606a6377e6f5c50a2), [#16](https://github.com/amoeba/ACProtocol/pull/16)
+- **Before:** [`protocol.xml` L6139](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6139), [L6270](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6270)
+
+The field `CombatUse` in `PublicWeenieDesc` and `OldPublicWeenieDesc` had the type `WieldType`, which has no 3 or 5 and calls a shield `Clothing`. Ammunition and two-handed weapons couldn't be read by strict readers. The schema already had an enum called `CombatUse` with the right values, for the object property, so the fields now use that.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes `CombatUse`: 1 is melee, 2 missile, 3 ammo, 4 shield and 5 two-handed | [`CombatUse.cs`](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/CombatUse.cs#L3-L11), [`WorldObject_Networking.cs` L116-L117](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/WorldObject_Networking.cs#L116-L117) |
+| GDLE | Reads and writes `COMBAT_USE`, which has the same 5 values and `OFFHAND` as 6 | [`GameEnums.h` L1742-L1752](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L1742-1752), [`PublicWeenieDesc.cpp` L113](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L113), [L259](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L259) |
+| Chorizite | **Disagrees:** reads the field as `WieldType`, from its own copy of the schema. It also has `CombatUse` with ACE's values | [`protocol.xml` L6181](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6181), [L5245-L5252](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5245-L5252) |
+| Pcaps | Each value goes with exactly one kind of slot | Below |
+
+These are the values in `Item_CreateObject`, and the slots that the same messages say the item fits in. The names of the slots are from ACE's [`EquipMask.cs`](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/EquipMask.cs#L32-L37).
+
+| Value | Name | Slot | Messages | Captures |
+|---|---|---|---|---|
+| 1 | `Melee` | `0x100000`, melee weapon | 157,781 | 2,725 |
+| 2 | `Missile` | `0x400000`, missile weapon | 221,407 | 1,854 |
+| 3 | `Ammo` | `0x800000`, ammunition | 103 | 43 |
+| 4 | `Shield` | `0x200000`, shield | 19,110 | 1,215 |
+| 5 | `TwoHanded` | `0x2000000`, two-handed | 1,792 | 382 |
+
+To keep the query simple, it leaves out objects with changed palettes, textures or models, and those with a plural name, movement or children.
+
+**Not proven:** `OldPublicWeenieDesc`. The query only covers `PublicWeenieDesc`, and ACE doesn't have the old one. GDLE reads both as [`COMBAT_USE`](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/OldPublicWeenieDesc.cpp#L98).
+
+**Left as is:** nothing uses `WieldType` anymore. GDLE's `OFFHAND` isn't in `CombatUse`. The query didn't find it either.
+
+**Breaking for generated code:** the type of the two fields changes.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO le16(h, o) AS ('0x' || substr(h, (o*2+3)::INT, 2) || substr(h, (o*2+1)::INT, 2))::UINTEGER;
+CREATE MACRO le32(h, o) AS (le16(h, o+2) << 16) | le16(h, o);
+CREATE MACRO align4(o) AS (o + 3) // 4 * 4;
+-- The size of a packed number: 2 bytes, or 4 if the top bit is set
+CREATE MACRO packed(h, o) AS CASE WHEN le16(h, o) >= 32768 THEN 4 ELSE 2 END;
+CREATE TEMP TABLE objects AS
+  SELECT filename, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF745'::UINTEGER
+    AND data[9:12] = '\x11\x00\x00\x00'::BLOB  -- no palettes, textures or models
+    AND le32(hex(data[13:16]), 0) & 65600 = 0; -- no movement or children
+CREATE TEMP TABLE headers AS
+  SELECT filename, h, align4(20 + 4 * bit_count(f & 424835) + 32 * ((f >> 15) & 1)
+    + 8 * ((f >> 5) & 1) + 12 * bit_count(f & 28) + 18) AS o
+  FROM (SELECT *, le32(h, 12) AS f FROM objects);
+CREATE TEMP TABLE names AS
+  SELECT *, le32(h, o) AS header, align4(o + 6 + le16(h, o + 4)) AS n FROM headers;
+CREATE TEMP TABLE behaviors AS
+  SELECT *, n + packed(h, n) + packed(h, n + packed(h, n)) + 4 AS b FROM names
+  WHERE (header & 512) > 0 AND (header & 1) = 0;
+CREATE TEMP TABLE uses AS
+  SELECT *, align4(b + 4) + 4 * ((le32(h, b) >> 26) & 1) + bit_count(header & 6)
+    + 2 * ((header >> 8) & 1) + 4 * bit_count(header & 524472) AS c FROM behaviors;
+SELECT le16(h, c) & 255 AS combat_use,
+  CASE WHEN (header & 65536) > 0 THEN printf('0x%x', le32(h, c + 1 + 2 * bit_count(header & 15360)
+    + 4 * bit_count(header & 49152))) END AS valid_slots,
+  count(*) AS messages, count(DISTINCT filename) AS captures
+FROM uses GROUP BY ALL ORDER BY ALL;
+```
+
+</details>
+
 ## 2026-12-25: Correct the values of `Command` from `SnowAngelState` on
 
 - **Upstream:** Not submitted
