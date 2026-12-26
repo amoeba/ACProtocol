@@ -32,9 +32,9 @@ The last 131 values of `Command`, from `SnowAngelState` to `OffhandPunchSlowLow`
 | Source | What it does | Citation |
 |---|---|---|
 | ACE | Has all 131 with the new values, from `0x118` to `0x19A` | [`MotionCommand.cs` L288-L418](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L288-L418) |
-| GDLE | Has 104 of them, all with the new values. It keeps the old ones in a comment below | [`GameEnums.h` L2308-L2438](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2308-2438), [the comment](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2440-2571) |
+| GDLE | Has all 131 with the new values. 27 of them, such as `TradePanel`, start with `Command_` instead of `Motion_`. It keeps old values in a comment below | [`GameEnums.h` L2308-L2438](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2308-2438), [the comment](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2440-2571) |
 | Chorizite | **Disagrees:** has the old values, from its own copy of the schema | [`protocol.xml` L2229-L2359](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2229-L2359) |
-| Pcaps | Clients' emote texts match the new values | Below |
+| Pcaps | Clients' emote texts match the new values, and servers sent values that the old list doesn't have | Below |
 
 When a player uses an emote, the client sends its text (`Communication_SoulEmote`) and its pose (`ForwardCommand` in `Movement_MoveToState`). These are all the texts that were sent within 0.3 seconds of a pose of `0x115` or more in at least 2 captures. They're the game's own texts, not typed by players.
 
@@ -48,12 +48,16 @@ When a player uses an emote, the client sends its text (`Communication_SoulEmote
 | makes a snow angel. | `0x118` | 6 | 5 | `SnowAngelState` | `AFKState` |
 | ponders life for a while. | `0x11C` | 5 | 4 | `MeditateState` | `DoubleSlashLow` |
 
-**Not proven:** the captures confirm these 7 values. The rest rely on ACE and GDLE, and 27 of them, such as `TradePanel`, on ACE alone.
+The old list ended at `0x197`. In `Movement_SetObjectMovement`, servers sent the 3 values that are new at its end 643 times: `0x198` 103 times, `0x199` 274 times and `0x19A` 266 times. All of them are in the list of commands.
+
+**Not proven:** the texts confirm 7 values. The rest rely on ACE and GDLE.
+
+**Still missing:** `0x19B`, which servers sent 78 times. ACE calls it [`WoahDuplicate2`](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L419), and GDLE doesn't have it.
 
 **Breaking for generated code:** the 131 names keep their order, but each has a new value.
 
 <details>
-<summary>Query</summary>
+<summary>Queries</summary>
 
 ```sql
 LOAD ac_pcap;
@@ -73,6 +77,25 @@ SELECT text, printf('0x%x', pose) AS pose, count(*) AS messages, count(DISTINCT 
 FROM texts t JOIN poses p ON t.filename = p.filename AND abs(epoch_ms(p.ts) - epoch_ms(t.ts)) <= 300
 WHERE pose >> 24 = 67 AND (pose & 65535) >= 277
 GROUP BY ALL HAVING captures >= 2 ORDER BY messages DESC;
+```
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO le16(h, o) AS ('0x' || substr(h, o*2+3, 2) || substr(h, o*2+1, 2))::UINTEGER;
+CREATE MACRO le32(h, o) AS (le16(h, o+2) << 16) | le16(h, o);
+CREATE TEMP TABLE motions AS
+  SELECT hex(data) AS h, le32(hex(data[21:24]), 0) AS flags FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF74C'::UINTEGER
+    AND data[17:17] = '\x00'::BLOB AND le32(hex(data[21:24]), 0) & 8063 > 0;
+WITH fields AS (
+  SELECT 'forward command' AS field, le16(h, (24 + 2 * (flags & 1))::INT) AS command
+  FROM motions WHERE (flags & 2) > 0
+  UNION ALL
+  SELECT 'command in the list',
+    le16(h, (24 + 2 * bit_count(flags & 43) + 4 * bit_count(flags & 84) + 8 * i)::INT)
+  FROM (SELECT *, unnest(range((flags >> 7) & 127)) AS i FROM motions)
+)
+SELECT printf('0x%x', command) c, field, count(*) n FROM fields WHERE command >= 408 GROUP BY ALL ORDER BY 1;
 ```
 
 </details>
