@@ -21,6 +21,109 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Say that the packed icon IDs of objects have a known type
+
+- **Upstream:** Not submitted
+- **Change:** [`0476eab`](https://github.com/amoeba/ACProtocol/commit/0476eab72f8ae80c810a3a089626c543abac6048), [#24](https://github.com/amoeba/ACProtocol/pull/24)
+- **Before:** [`protocol.xml` L6101](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6101), [L6202](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6202), [L6207](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6207)
+
+`Icon`, `IconOverlay` and `IconUnderlay` in `PublicWeenieDesc` now have `param="0x06000000"`, as palettes, textures and parts have theirs. Retail servers pack the ID of a known type in 2 bytes up to `0x3FFF`, but a class ID up to `0x7FFF`. Without `param`, a generator can't tell which limit to use when it writes. Reading and the values don't change: both sizes are read the same way.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Disagrees** about the limit. It takes the type off all three, but then packs them like class IDs, in 2 bytes up to `0x7FFF` | [`Icon`](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/WorldObject_Networking.cs#L81), [`IconOverlay`](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/WorldObject_Networking.cs#L205), [`IconUnderlay`](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/WorldObject_Networking.cs#L208), [`Extensions.cs` L23-L43](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Extensions.cs#L23-L43) |
+| GDLE | Packs all three as IDs of the type `0x06000000`, in 2 bytes up to `0x3FFF`. Class IDs get 2 bytes up to `0x7FFF` | [`Icon`](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L223), [`IconOverlay`](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L324), [`IconUnderlay`](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L327), [`BinaryWriter.h` L81-L113](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Support/BinaryWriter.h#L81-113) |
+| Chorizite | Has no `param`, like the old schema. It reads both sizes, but writes all three unpacked, so it has no limit | [`Icon`](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/PublicWeenieDesc.generated.cs#L230), [`IconOverlay`](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/PublicWeenieDesc.generated.cs#L331), [`IconUnderlay`](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/PublicWeenieDesc.generated.cs#L334), [written](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/PublicWeenieDesc.generated.cs#L360) |
+| Pcaps | No icon above `0x3FFF` takes 2 bytes, but class IDs do up to `0x7A49` | Below |
+
+ACE is an emulator, and retail servers don't do what it does. These are the first items of all the shops that were opened:
+
+| Field | Bytes | Items | Lowest | Highest |
+|---|---|---|---|---|
+| `WeenieClassId` | 2 | 8,118 | `0x23` | `0x7A49` |
+| `WeenieClassId` | 4 | 1,886 | `0x84E8` | `0xCE3C` |
+| `Icon` | 2 | 7,277 | `0xFCF` | `0x32F1` |
+| `Icon` | 4 | 2,727 | `0x4A61` | `0x754A` |
+| `IconOverlay` | 2 | 1,626 | `0x1F64` | `0x2CB0` |
+| `IconOverlay` | 4 | 151 | `0x68FB` | `0x742D` |
+| `IconUnderlay` | 4 | 166 | `0x5B0C` | `0x7420` |
+
+Reading every object description in the captures with asheron-rs gives the same rule, without exceptions. There, underlays also take 2 bytes, up to `0x335C`.
+
+The client's own code has the exact limits. It isn't public. `PublicWeenieDesc::Pack` calls `Pack_AsDataIDOfKnownType` with `0x6000000` for all three icons, which has:
+
+```c
+v5 = v4 - i_FirstID;
+if ( v5 > 0x3FFF )
+```
+
+It calls `Pack_AsWClassIDCompressed` for the class ID, which has:
+
+```c
+if ( i_toPack.id > 0x7FFF )
+```
+
+**Not changed:** the icons in `OldPublicWeenieDesc`. No capture has one, and the client doesn't unpack them: it reads 2 bytes and adds the type, as [GDLE does](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/OldPublicWeenieDesc.cpp#L73-74).
+
+**Not proven:** the exact limit for icons from captures alone, since none has an icon from `0x3789` to `0x4A3F`. Parts, which are packed by the same function, narrow it down: `0x3FD8` takes 2 bytes, and `0x4001` takes 4.
+
+The query counts `HookItemTypes` as 4 bytes, which is what [ACE](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/WorldObject_Networking.cs#L195-L196) and [GDLE](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L314-315) write. The schema's 2 bytes are a separate mistake. It doesn't affect these numbers, since none of these items have the field.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO u8(h, o) AS ('0x' || substr(h, 2*o+1, 2))::UINTEGER;
+CREATE MACRO u16(h, o) AS u8(h, o) + 256 * u8(h, o+1);
+CREATE MACRO u32(h, o) AS u16(h, o) + 65536::UBIGINT * u16(h, o+2);
+-- The size of a string with its padding, and of a packed number, and the number's value
+CREATE MACRO text_size(h, o) AS 4 * ((2 + u16(h, o) + 3) // 4);
+CREATE MACRO packed_size(h, o) AS CASE WHEN u16(h, o) >= 32768 THEN 4 ELSE 2 END;
+CREATE MACRO packed(h, o) AS CASE WHEN u16(h, o) >= 32768
+  THEN (u16(h, o) - 32768) * 65536::UBIGINT + u16(h, o+2) ELSE u16(h, o) END;
+CREATE MACRO has(flags, mask) AS (flags & mask::UBIGINT) <> 0;
+-- The first item of each shop, if it has a PublicWeenieDesc: amount, ID, then flags and name
+CREATE TEMP TABLE item AS
+  SELECT h, o + 8 AS o, u32(h, o + 8) AS flags, o + 12 + text_size(h, o + 12) AS class
+  FROM (SELECT hex(data) AS h, 52 + text_size(hex(data), 52) + 4 AS o
+        FROM read_ac_messages('*/*.pcap.zst')
+        WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER
+          AND hex(data[13:16]) = '62000000')
+  WHERE u32(h, o - 4) > 0 AND u8(h, o + 3) = 255;
+-- After the class and icon: type, behavior, padding, and more flags if the behavior says so
+CREATE TEMP TABLE more AS
+  SELECT *, 4 * ((icon + packed_size(h, icon) + 8 + 3) // 4) AS rest,
+    has(u32(h, icon + packed_size(h, icon) + 4), '0x04000000') AS has_flags2
+  FROM (SELECT *, class + packed_size(h, class) AS icon FROM item);
+-- Then the optional fields. The overlay comes after all of these, then the underlay
+-- HookItemTypes (0x20000000) counts as 4 bytes, as servers send it. The schema has 2
+CREATE TEMP TABLE overlay AS
+  SELECT *, CASE WHEN has_flags2 THEN u32(h, rest) ELSE 0 END AS flags2,
+    p + CASE WHEN has(flags, '0x1') THEN text_size(h, p) ELSE 0 END
+      + 1 * len(list_filter(['0x2','0x4','0x200','0x100000','0x800000'], lambda m: has(flags, m)))
+      + 2 * len(list_filter(['0x100','0x400','0x800','0x1000','0x2000','0x8000000','0x200000',
+          '0x400000','0x10000000'], lambda m: has(flags, m)))
+      + 4 * len(list_filter(['0x8','0x10','0x20','0x80000','0x80','0x4000','0x8000','0x10000',
+          '0x20000','0x40000','0x1000000','0x2000000','0x20000000','0x40'], lambda m: has(flags, m)))
+      AS overlay
+  FROM (SELECT *, rest + CASE WHEN has_flags2 THEN 4 ELSE 0 END AS p FROM more)
+  WHERE NOT has(flags, '0x04000000');
+CREATE TEMP TABLE number AS
+  SELECT 'WeenieClassId' AS field, packed_size(h, class) AS bytes, packed(h, class) AS value FROM item
+  UNION ALL SELECT 'Icon', packed_size(h, icon), packed(h, icon) FROM more
+  UNION ALL SELECT 'IconOverlay', packed_size(h, overlay), packed(h, overlay)
+    FROM overlay WHERE has(flags, '0x40000000')
+  UNION ALL SELECT 'IconUnderlay', packed_size(h, o2), packed(h, o2)
+    FROM (SELECT *, overlay + CASE WHEN has(flags, '0x40000000') THEN packed_size(h, overlay) ELSE 0 END AS o2
+          FROM overlay WHERE has(flags2, '0x1'));
+SELECT field, bytes, count(*) AS items, format('0x{:X}', min(value)) AS lowest,
+  format('0x{:X}', max(value)) AS highest
+FROM number GROUP BY ALL ORDER BY ALL;
+```
+
+</details>
+
 ## 2026-12-26: Swap the names of `Writing_BookAddPage` and `Writing_BookData`
 
 - **Upstream:** Not submitted
