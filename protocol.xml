@@ -1117,6 +1117,7 @@
 			<value value="0x2D" name="LightWeapons" />
 			<value value="0x2E" name="FinesseWeapons" />
 			<value value="0x2F" name="MissleWeapons" />
+			<value value="0x30" name="Shield" />
 			<value value="0x31" name="DualWield" />
 			<value value="0x32" name="Recklessness" />
 			<value value="0x33" name="SneakAttack" />
@@ -2523,8 +2524,10 @@
 		</enum>
 		<enum name="EndTradeReason" parent="uint" text="The EndTradeReason identifies the reason trading was ended.">
 			<value value="0x00" name="Normal" />
+			<value value="0x01" name="Unknown1" text="ACE sends this for a normal close, and GDLE when the players are too far apart. Not in retail captures from January 2017" />
 			<value value="0x02" name="EnteredCombat" />
-			<value value="0x51" name="Cancelled" />
+			<value value="0x51" name="Cancelled" text="GDLE's default. Not in retail captures from January 2017, so it may be TradeClosed cut short to one byte" />
+			<value value="0x451" name="TradeClosed" text="Retail sent this for most closes. Same number as TradeClosed in WeenieError. ACE and GDLE don't send it" />
 		</enum>
 		<enum name="TradeSide" parent="uint" text="The TradeSide identifies the side of the trade window.">
 			<value value="0x01" name="Self" />
@@ -5334,8 +5337,8 @@
 		<type name="float" primitive="true" size="4" />
 		<type name="double" primitive="true" size="8" />
 		<type name="string" primitive="true" />
-		<type name="String32L" parent="string" />
-		<type name="WString" parent="string" />
+		<type name="String32L" parent="string" text="A uint length of the data that follows, then the string length packed into 1 byte, or 2 if it is 128 or more, then 1 byte per character" />
+		<type name="WString" parent="string" text="The number of characters packed into 1 byte, or 2 if it is 128 or more, then 2 bytes (UTF-16) per character. Not padded" />
 		<type name="WORD" parent="ushort" />
 		<type name="DWORD" parent="uint" />
 		<type name="PackedWORD" primitive="ushort" param="didFirstId" />
@@ -7121,7 +7124,6 @@
 		</type>
 		<type name="Communication_ChannelBroadcast" queue="Weenie" text="Sends a message to a chat channel" type="0x0147" lastUpdater="zegeger" lastUpdate="20170913">
 			<field type="Channel" name="Channel" text="Channel id" />
-			<field type="string" name="SenderName" text="the name of the player sending the message" />
 			<field type="string" name="Message" text="Message being sent" />
 		</type>
 		<type name="Communication_ChannelList" queue="Weenie" type="0x0148" lastUpdater="zegeger" lastUpdate="20170913">
@@ -7445,7 +7447,7 @@
 			<field type="int" name="Option2" text="Seems to be unused" />
 		</type>
 		<type name="Fellowship_Quit" queue="UIQueue" text="Member left fellowship" type="0x00A3" lastUpdater="zegeger" lastUpdate="20170913">
-			<field type="bool" name="Disband" text="Whether to disband the fellowship while quiting" />
+			<field type="ObjectId" name="ObjectId" text="Id of player who left the fellowship" />
 		</type>
 		<type name="Fellowship_Dismiss" queue="UIQueue" text="Member dismissed from fellowship" type="0x00A4" lastUpdater="zegeger" lastUpdate="20170913">
 			<field type="ObjectId" name="ObjectId" text="Id of player being dismissed from the fellowship" />
@@ -7543,6 +7545,7 @@
 		</type>
 		<type name="Communication_ChannelBroadcast" queue="UIQueue" text="ChannelBroadcast: Group Chat" type="0x0147" lastUpdater="zegeger" lastUpdate="20170913">
 			<field type="Channel" name="Channel" text="Channel id" />
+			<field type="string" name="SenderName" text="the name of the player sending the message" />
 			<field type="string" name="Message" text="Message being sent" />
 		</type>
 		<type name="Communication_ChannelList" queue="UIQueue" text="ChannelList: Provides list of characters listening to a channel, I assume in response to a command" type="0x0148" lastUpdater="zegeger" lastUpdate="20170913">
@@ -7768,6 +7771,7 @@
 		</type>
 		<type name="Fellowship_Disband" queue="UIQueue" text="Disband your fellowship." type="0x02BF" lastUpdater="zegeger" lastUpdate="20170913" />
 		<type name="Fellowship_UpdateFellow" queue="UIQueue" text="Add/Update a member to your fellowship." type="0x02C0" lastUpdater="zegeger" lastUpdate="20170913">
+			<field type="ObjectId" name="ObjectId" text="Id of player being added or updated" />
 			<field type="Fellow" name="Fellow" />
 			<field type="FellowUpdateType" name="UpdateType" />
 		</type>
