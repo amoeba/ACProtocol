@@ -21,6 +21,85 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-25: Add `Graze` and `Magic` to `StanceMode`
+
+- **Upstream:** Not submitted
+- **Change:** [`4eca1bf`](https://github.com/amoeba/ACProtocol/commit/4eca1bf3b2096f5e0a6a78a79d33e1c9dcf4c28c), [#16](https://github.com/amoeba/ACProtocol/pull/16)
+- **Before:** [`protocol.xml` L2327-L2328](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2327-L2328)
+
+`StanceMode` went from `0x47` (`ThrownWeaponCombat`) to `0xE8` (`BowNoAmmo`), without `0x48` (`Graze`) and `0x49` (`Magic`). `0x49` is the stance of anything casting spells, so a reader that rejects unknown stances fails on more than a quarter of `Movement_SetObjectMovement` messages.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Has both, with these names | [`MotionStance.cs` L22-L23](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionStance.cs#L22-L23) |
+| GDLE | Has both, as `Motion_Graze` and `Motion_Magic` | [`GameEnums.h` L2097-L2098](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2097-2098) |
+| Chorizite | **Disagrees:** has neither, like the old schema | [`protocol.xml` L2373-L2374](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2373-L2374) |
+| Pcaps | 14,002,834 of 52,704,065 retail `Movement_SetObjectMovement` messages have stance `0x49`. None have `0x48` | Below |
+
+These are all the stances that servers sent. `Stance` is in `MovementData`, and `CurrentStyle` is in `InterpretedMotionState`, which only some messages have:
+
+| Stance | Name | `Stance` | `CurrentStyle` |
+|---|---|---|---|
+| `0x0` | `Invalid` | 31 | 29 |
+| `0x3C` | `HandCombat` | 13,201,004 | 8,496,441 |
+| `0x3D` | `NonCombat` | 14,104,014 | 0 |
+| `0x3E` | `SwordCombat` | 6,104,720 | 4,359,744 |
+| `0x3F` | `BowCombat` | 1,516,610 | 1,296,260 |
+| `0x40` | `SwordShieldCombat` | 1,837,786 | 1,391,682 |
+| `0x41` | `CrossbowCombat` | 355,371 | 288,890 |
+| `0x44` | `TwoHandedSwordCombat` | 677,941 | 542,658 |
+| `0x46` | `DualWieldCombat` | 153,902 | 132,548 |
+| `0x47` | `ThrownWeaponCombat` | 744,126 | 596,341 |
+| `0x49` | `Magic` | 14,002,834 | 12,722,931 |
+| `0x61`, `0x75`, `0x746F` | None | 121 | 115 |
+| `0x13B` | `AtlatlCombat` | 4,119 | 3,641 |
+| `0x13C` | `ThrownShieldCombat` | 1,486 | 1,403 |
+
+The 121 messages without a name are all about two objects, in 5 captures. No source has those values as stances, so they aren't added.
+
+**Not proven:** the captures never have `Graze`. It relies on ACE and GDLE.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO le16(h, o) AS ('0x' || substr(h, o*2+3, 2) || substr(h, o*2+1, 2))::UINTEGER;
+CREATE TEMP TABLE stances AS
+  SELECT le16(h, 18) AS stance,                            -- MovementData's Stance
+    CASE WHEN substr(h, 33, 2) = '00' AND le16(h, 20) & 1 = 1
+      THEN le16(h, 24) END AS current_style,               -- InterpretedMotionState's CurrentStyle
+    count(*) AS n
+  FROM (SELECT hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+        WHERE problem IS NULL AND NOT repeated AND opcode = '0xF74C'::UINTEGER)
+  GROUP BY ALL;
+SELECT 'Stance' AS field, printf('0x%X', stance) AS value, sum(n) AS messages FROM stances GROUP BY ALL
+UNION ALL
+SELECT 'CurrentStyle', printf('0x%X', current_style), sum(n) FROM stances WHERE current_style IS NOT NULL GROUP BY ALL
+ORDER BY ALL;
+```
+
+</details>
+
+## 2026-12-25: Correct the values of `AtlatlCombat` and `ThrownShieldCombat` in `StanceMode`
+
+- **Upstream:** Not submitted
+- **Change:** [`4eca1bf`](https://github.com/amoeba/ACProtocol/commit/4eca1bf3b2096f5e0a6a78a79d33e1c9dcf4c28c), [#16](https://github.com/amoeba/ACProtocol/pull/16)
+- **Before:** [`protocol.xml` L2330-L2331](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2330-L2331)
+
+`AtlatlCombat` was `0x138` and `ThrownShieldCombat` was `0x139`, both 3 too low. They're now `0x13B` and `0x13C`. A `StanceMode` is the low 16 bits of a motion ID, and these two had the same old values as in `Command`, which [the entry below](#2026-12-25-correct-the-values-of-command-from-snowangelstate-on) corrects.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Has the new values, and says the old ones are from "PY16" | [`MotionStance.cs` L26-L27](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionStance.cs#L26-L27) |
+| GDLE | Has the new values, and keeps the old ones in a comment | [`GameEnums.h` L2343-L2344](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2343-2344), [the comment](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2476-2477) |
+| Chorizite | **Disagrees:** has the old values, from its own copy of the schema | [`protocol.xml` L2376-L2377](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2376-L2377) |
+| Pcaps | Retail servers sent `0x13B` 4,119 times and `0x13C` 1,486 times. They never sent `0x138` or `0x139` | The table and query in [the entry above](#2026-12-25-add-graze-and-magic-to-stancemode) |
+
+**Not proven:** the captures show that the new values are used and the old ones aren't, but not which weapons go with them. The names rely on ACE and GDLE.
+
+**Breaking for generated code:** both names have new values.
+
 ## 2026-12-25: Correct the values of `Command` from `SnowAngelState` on
 
 - **Upstream:** Not submitted
