@@ -24,7 +24,7 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 ## 2026-12-25: Use `Undef` for 0 in `PortalBitmask`
 
 - **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
-- **Change:** [`10162cb`](https://github.com/amoeba/ACProtocol/commit/10162cb4e89a2e9db936f6624e16c8b477148469), PRNUM. Replaces [the removal of `Undef`](#2025-12-06-remove-undef-from-portalbitmask)
+- **Change:** [`10162cb`](https://github.com/amoeba/ACProtocol/commit/10162cb4e89a2e9db936f6624e16c8b477148469), [#14](https://github.com/amoeba/ACProtocol/pull/14). Replaces [the removal of `Undef`](#2025-12-06-remove-undef-from-portalbitmask)
 - **Before:** [`protocol.xml` L2880-L2881](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2880-L2881)
 
 Upstream has both `Undef` and `NotPassable` as 0, and languages such as Rust don't allow two enum values with the same number. This fork had kept `NotPassable`. It now keeps `Undef`, the name ACE and GDLE use.
@@ -41,7 +41,7 @@ Upstream has both `Undef` and `NotPassable` as 0, and languages such as Rust don
 ## 2026-12-25: Correct the value of `Observer` in `GameMessageGroup`
 
 - **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
-- **Change:** [`61568ac`](https://github.com/amoeba/ACProtocol/commit/61568acab3bbeb00f978593abcd035b351c4974d), PRNUM. Replaces [the removal of `Observer`](#2025-12-06-remove-observer-from-gamemessagegroup)
+- **Change:** [`61568ac`](https://github.com/amoeba/ACProtocol/commit/61568acab3bbeb00f978593abcd035b351c4974d), [#14](https://github.com/amoeba/ACProtocol/pull/14). Replaces [the removal of `Observer`](#2025-12-06-remove-observer-from-gamemessagegroup)
 - **Before:** [`protocol.xml` L61](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L61)
 
 `Observer` was `0x0008`, the same as `SecureLogin`, though it came after `SmartBox` (`0x000A`). This fork had removed it. It's now `0x000B`, the next number and the one ACE has.
