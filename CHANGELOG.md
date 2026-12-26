@@ -64,9 +64,9 @@ On each server:
 | Verdantine | 103 | 0.999806 |
 | WintersEbb | 9 | 0.999494 |
 
-327 of the 335 `Trade_AcceptTrade` messages have the stamp of the last `Trade_RegisterTrade`. Of the other 8, 6 have -1, which the client sends when its lists don't match, and 2 are from captures that started in the middle of a trade.
+327 of the 335 `Trade_AcceptTrade` messages have the stamp of the last `Trade_RegisterTrade`. Of the other 8, 6 have -1, which the client sends when its window doesn't show the same number of items as its lists have, and 2 are from captures that started in the middle of a trade.
 
-The decompiled client has a `long double`, which is 8 bytes there. From `CM_Trade::DispatchUI_Recv_RegisterTrade`, and the `Trade` struct:
+The client's source isn't public, so this is from a decompiled copy. It has a `long double`, which is 8 bytes there. From `CM_Trade::DispatchUI_Recv_RegisterTrade` (`CM_Trade.cpp`), and the `Trade` struct (`Trade.cpp`):
 
 ```cpp
                *(long double *)((char *)buf + 12));
@@ -74,6 +74,24 @@ The decompiled client has a `long double`, which is 8 bytes there. From `CM_Trad
 
 ```cpp
   long double _stamp;
+```
+
+The -1 is what the constructor `Trade::Trade` (`Trade.cpp`) sets, and it's called an invalid time (`global_vars.h`):
+
+```cpp
+  HIDWORD(this->_stamp) = HIDWORD(INVALID_TIME_108);
+  LODWORD(this->_stamp) = LODWORD(INVALID_TIME_108);
+```
+
+```cpp
+const long double INVALID_TIME_108 = -1.0;
+```
+
+`gmSecureTradeUI::AcceptTheTrade` (`gmSecureTradeUI.cpp`) calls `NotifyServerThatTradeIsOutOfSync` if the window doesn't have the same number of items as the lists. That sends a new `Trade` (`ClientTradeSystem.cpp`):
+
+```cpp
+  Trade::Trade(&v2);
+  CM_Trade::Event_AcceptTrade(v1);
 ```
 
 <details>
