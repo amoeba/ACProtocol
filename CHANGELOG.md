@@ -21,6 +21,288 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-25: Use `Undef` for 0 in `PortalBitmask`
+
+- **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Change:** [`10162cb`](https://github.com/amoeba/ACProtocol/commit/10162cb4e89a2e9db936f6624e16c8b477148469), [#14](https://github.com/amoeba/ACProtocol/pull/14). Replaces [the removal of `Undef`](#2025-12-06-remove-undef-from-portalbitmask)
+- **Before:** [`protocol.xml` L2880-L2881](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2880-L2881)
+
+Upstream has both `Undef` and `NotPassable` as 0, and languages such as Rust don't allow two enum values with the same number. This fork had kept `NotPassable`. It now keeps `Undef`, the name ACE and GDLE use.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Has `Undef`, and `NotPassable` is commented out | [`PortalBitmask.cs` L8-L9](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/PortalBitmask.cs#L8-L9) |
+| GDLE | 0 is `UNDEF`. It has no `NotPassable` | [`GameEnums.h` L5149-L5151](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L5149-5151) |
+| Chorizite | Has both | [`protocol.xml` L2925-L2927](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2925-L2927) |
+| Pcaps | Doesn't apply: they can't show which name is right | |
+
+**Breaking for generated code:** upstream's `NotPassable` is gone. Use `Undef`.
+
+## 2026-12-25: Correct the value of `Observer` in `GameMessageGroup`
+
+- **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Change:** [`61568ac`](https://github.com/amoeba/ACProtocol/commit/61568acab3bbeb00f978593abcd035b351c4974d), [#14](https://github.com/amoeba/ACProtocol/pull/14). Replaces [the removal of `Observer`](#2025-12-06-remove-observer-from-gamemessagegroup)
+- **Before:** [`protocol.xml` L61](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L61)
+
+`Observer` was `0x0008`, the same as `SecureLogin`, though it came after `SmartBox` (`0x000A`). This fork had removed it. It's now `0x000B`, the next number and the one ACE has.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | `ObserverQueue` is `0x0B`, and `SecureLoginQueue` is `0x08` | [`GameMessageGroup.cs` L13-L16](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameMessageGroup.cs#L13-L16) |
+| GDLE | Doesn't have either. Only names 5, 9 and 10 | [`NetworkDefs.h` L76-L78](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/NetworkDefs.h#L76-78) |
+| Chorizite | **Disagrees:** has both as `0x0008`, from its own copy of the schema | [`protocol.xml` L63-L66](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L63-L66) |
+| Pcaps | Neither 8 nor 11 appears in 236,558,276 fragments | The query under [the fragment header's group](#2026-12-22-use-gamemessagegroup-for-the-fragment-headers-group) |
+
+**Not proven:** the value. It rests on ACE and the order of the list, since no capture uses the group.
+
+## 2026-12-25: Move `SenderName` from `Communication_ChannelBroadcast`'s action to its event
+
+- **Upstream:** Not submitted
+- **Change:** [`a98535c`](https://github.com/amoeba/ACProtocol/commit/a98535c4fe6010ab0cc8b515daf7bf79f9e35215), [#13](https://github.com/amoeba/ACProtocol/pull/13)
+- **Before:** [`protocol.xml` L7120](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7120), [`protocol.xml` L7539-L7542](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7539-L7542)
+
+The sender's name was in the C2S action, but it's in the S2C event. Neither could be read correctly. Staff, fellowship and allegiance channels use this message.
+
+**C2S action:**
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Reads the channel, then one string | [`GameActionChatChannel.cs` L15-L16](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/Actions/GameActionChatChannel.cs#L15-L16) |
+| GDLE | The same | [`ClientEvents.cpp` L3055-L3058](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L3055-3058) |
+| Chorizite | **Disagrees:** has `SenderName` too. Its code comes from its own copy of this schema, which has the same mistake | [`protocol.xml` L7160-L7164](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7160-L7164) |
+| Pcaps | Every message fits exactly with one string, and none fit with two | Below |
+
+**S2C event:**
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes the channel, the sender's name, then the message | [`GameEventChannelBroadcast.cs` L9-L11](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventChannelBroadcast.cs#L9-L11) |
+| GDLE | The same | [`ChatMsgs.cpp` L127-L134](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ChatMsgs.cpp#L127-134) |
+| Chorizite | **Disagrees:** has no `SenderName`, from its own copy of this schema | [`protocol.xml` L7581-L7584](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7581-L7584) |
+| Pcaps | Every message fits exactly with two strings, and none fit with one | Below |
+
+| Kind | Messages | Captures | Exact size with one string | Exact size with two strings |
+|---|---|---|---|---|
+| C2S action | 6,218 | 253 | 6,218 | 0 |
+| S2C event | 22,970 | 434 | 0 | 22,970 |
+
+**Which string is the sender:** of the 21,663 events in the fellowship channel (0x800), the first string is the name of a fellow from the same capture in 9,957. The second is in 2. The first string is empty in 5,868. ACE sends an empty name to the player who sent the message, and for messages from the fellowship itself.
+
+**Breaking for generated code:** the action loses `SenderName`, and the event gains it.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+-- 0 after the end of the message
+CREATE MACRO b(h, o) AS coalesce(TRY_CAST('0x' || substr(h, 2*o+1, 2) AS BIGINT), 0);
+CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+-- Size of a string at o: its length (2 bytes) and text, padded to 4 bytes
+CREATE MACRO str(h, o) AS 4*((2 + b(h,o) + 256*b(h,o+1) + 3) // 4);
+CREATE MACRO chars(h, o) AS substr(h, 2*o+5, 2*(b(h,o) + 256*b(h,o+1)));
+CREATE TEMP TABLE m AS SELECT filename, opcode = '0xF7B1'::UINTEGER AS action, size, hex(data) AS h
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated
+  AND ((opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) IN ('47010000', 'C0020000'))
+    OR (opcode = '0xF7B1'::UINTEGER AND hex(data[9:12]) = '47010000'));
+
+-- The strings start at o, after 12 (action) or 16 (event) bytes of header and the channel
+CREATE TEMP TABLE c AS SELECT *, CASE WHEN action THEN 16 ELSE 20 END AS o
+FROM m WHERE action OR u32(h, 12) = 327;
+SELECT action, count(*) AS messages, count(DISTINCT filename) AS captures,
+  count(*) FILTER (size = o + str(h, o)) AS exact_with_one_string,
+  count(*) FILTER (size > o + str(h, o) AND size = o + str(h, o) + str(h, o + str(h, o))) AS exact_with_two_strings
+FROM c GROUP BY action ORDER BY action DESC;
+
+-- Fellowship channel: compare the strings with names in Fellowship_UpdateFellow (0x02C0)
+CREATE TEMP TABLE names AS SELECT DISTINCT filename, chars(h, 60) AS name FROM m WHERE NOT action AND u32(h, 12) = 704;
+SELECT count(*) AS messages, count(*) FILTER (chars(h, o) = '') AS first_is_empty,
+  count(*) FILTER ((filename, chars(h, o)) IN (FROM names)) AS first_is_a_fellow,
+  count(*) FILTER ((filename, chars(h, o + str(h, o))) IN (FROM names)) AS second_is_a_fellow
+FROM c WHERE NOT action AND u32(h, 16) = 2048;
+```
+
+</details>
+
+## 2026-12-25: Add `TradeClosed` (`0x451`) to `EndTradeReason`
+
+- **Upstream:** Not submitted
+- **Change:** [`df5732a`](https://github.com/amoeba/ACProtocol/commit/df5732a52d56d98a8e7f345153381cd0ceb7ce63), and part of [`6ef6058`](https://github.com/amoeba/ACProtocol/commit/6ef6058bcbe4df9cea228b643fafd9dd6bb4be0a), [#12](https://github.com/amoeba/ACProtocol/pull/12)
+- **Before:** [`protocol.xml` L2524-L2528](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2524-L2528)
+
+Retail servers sent `0x451` for most closed trades, but the schema didn't have it, so readers that reject unknown values couldn't read those messages. The name comes from `WeenieError`, which has `TradeClosed` with the same number.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Doesn't send it.** Its close reasons are `0x1`, `0x2` and `0x51`. It does have `0x451` as `WeenieError.TradeClosed`, and sends that error separately after each close | [`EndTradeReason.cs` L3-L8](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/EndTradeReason.cs#L3-L8), [`WeenieError.cs` L481](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/WeenieError.cs#L481) |
+| GDLE | **Doesn't send it.** Its default is `0x51` | [`TradeManager.h` L10](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/TradeManager.h#L10) |
+| Chorizite | **Doesn't have it.** Its code comes from its own copy of this schema | [`protocol.xml` L2570-L2574](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2570-L2574) |
+| Pcaps | 348 of 496 closes have it | Below |
+
+| Reason | Size | Messages | Captures |
+|---|---|---|---|
+| `0x451` | 20 | 348 | 182 |
+| `0x2` | 20 | 148 | 102 |
+
+The size is 16 bytes of header and the 4-byte reason, so only the value was missing.
+
+**Not proven:** whether `Cancelled` (`0x51`) is this number cut short to one byte. No capture has `0x51`, but GDLE sends it, so it stays.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+SELECT '0x' || hex(data[20:20]) || hex(data[19:19]) || hex(data[18:18]) || hex(data[17:17]) AS reason,
+  size, count(*) AS messages, count(DISTINCT filename) AS captures
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = 'FF010000'
+GROUP BY ALL ORDER BY messages DESC;
+```
+
+</details>
+
+## 2026-12-25: Add `Unknown1` (`0x1`) to `EndTradeReason`
+
+- **Upstream:** Not submitted
+- **Change:** [`c76609e`](https://github.com/amoeba/ACProtocol/commit/c76609e0883e03cca6a399364b3b2407fe9435d4), and part of [`6ef6058`](https://github.com/amoeba/ACProtocol/commit/6ef6058bcbe4df9cea228b643fafd9dd6bb4be0a), [#12](https://github.com/amoeba/ACProtocol/pull/12)
+- **Before:** [`protocol.xml` L2524-L2528](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2524-L2528)
+
+ACE sends `0x1` for every normal close, and the schema didn't have it. It's only for emulators. `Normal` is already the name of `0x0`, and ACE and GDLE disagree on what `0x1` means, so it's `Unknown1`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Sends it for every normal close, as `Normal` | [`EndTradeReason.cs` L5](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/EndTradeReason.cs#L5), [`Player_Trade.cs` L104](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/Player_Trade.cs#L104) |
+| GDLE | **Disagrees on the meaning:** sends it when the players are too far apart | [`TradeManager.cpp` L332](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/TradeManager.cpp#L332) |
+| Chorizite | **Doesn't have it** | [`protocol.xml` L2570-L2574](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2570-L2574) |
+| Pcaps | **No retail capture has it** | The table and query in [the entry above](#2026-12-25-add-tradeclosed-0x451-to-endtradereason) |
+
+**Not proven:** that retail servers ever sent it, or what it meant there.
+
+## 2026-12-25: Add the member's ID to `Fellowship_UpdateFellow`
+
+- **Upstream:** Not submitted
+- **Change:** [`5a29ed5`](https://github.com/amoeba/ACProtocol/commit/5a29ed513c60c3ade889808fa553bdea0167feb2), [#11](https://github.com/amoeba/ACProtocol/pull/11)
+- **Before:** [`protocol.xml` L7765-L7768](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7765-L7768)
+
+The message starts with the ID of the member it's about. The schema didn't have it, so everything after it was read 4 bytes early.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes the member's ID, then the fellow | [`GameEventFellowshipUpdateFellow.cs` L13-L28](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventFellowshipUpdateFellow.cs#L13-L28) |
+| GDLE | The same | [`FellowshipManager.cpp` L337-L340](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/FellowshipManager.cpp#L337-340) |
+| Chorizite | **Disagrees:** has no ID. Its code comes from its own copy of this schema, which has the same mistake | [`protocol.xml` L7807-L7810](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7807-L7810) |
+| Pcaps | Every message fits exactly with the ID, and none fit without it | Below |
+
+| Messages | Captures | Exact size with the ID | Exact size without it | Starts with a player's ID | Ends with an update type |
+|---|---|---|---|---|---|
+| 116,609 | 411 | 116,609 | 0 | 116,609 | 116,609 |
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+-- Size of a string at o: its length (2 bytes) and text, padded to 4 bytes
+CREATE MACRO str(h, o) AS 4*((2 + b(h,o) + 256*b(h,o+1) + 3) // 4);
+CREATE TEMP TABLE m AS SELECT filename, size, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = 'C0020000';
+
+-- Fellowship_UpdateFellow: 16 bytes of header, the ID if there is one, 10 uints, the name, then the type.
+-- Player IDs are 0x50000000 to 0x5FFFFFFF
+SELECT count(*) AS messages, count(DISTINCT filename) AS captures,
+  count(*) FILTER (size = 16 + 4 + 40 + str(h, 60) + 4) AS exact_with_id,
+  count(*) FILTER (size = 16 + 40 + str(h, 56) + 4) AS exact_without_id,
+  count(*) FILTER (b(h, 19) // 16 = 5) AS starts_with_player_id,
+  count(*) FILTER (u32(h, size - 4) IN (1, 2, 3)) AS ends_with_update_type
+FROM m;
+```
+
+</details>
+
+## 2026-12-25: Make S2C `Fellowship_Quit` the ID of the member who left
+
+- **Upstream:** Not submitted
+- **Change:** [`27618d8`](https://github.com/amoeba/ACProtocol/commit/27618d8d303c6326cf2c05a95f094ea5a4de74f3), [#11](https://github.com/amoeba/ACProtocol/pull/11)
+- **Before:** [`protocol.xml` L7442-L7444](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7442-L7444)
+
+It was the boolean `Disband`, like the C2S action of the same name. The server sends the ID of the member who left. The C2S action really is a boolean, and doesn't change.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes the player's ID | [`GameEventFellowshipQuit.cs` L5-L9](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventFellowshipQuit.cs#L5-L9) |
+| GDLE | Writes `quitter_id` | [`FellowshipManager.cpp` L439-L443](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/FellowshipManager.cpp#L439-443) |
+| Chorizite | **Disagrees:** has the same boolean, from its own copy of this schema | [`protocol.xml` L7484-L7486](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7484-L7486) |
+| Pcaps | Every message has a player's ID, and none have 0 or 1 | Below |
+
+| Messages | Captures | Size of 20 | Player's ID | 0 or 1 |
+|---|---|---|---|---|
+| 1,558 | 309 | 1,558 | 1,558 | 0 |
+
+**Breaking for generated code:** S2C `Fellowship_Quit` has `ObjectId` instead of `Disband`.
+
+**Not proven:** that it's the ID of the member who left, and not another player's. That rests on ACE and GDLE.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+CREATE TEMP TABLE m AS SELECT filename, size, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = 'A3000000';
+
+-- Fellowship_Quit: 16 bytes of header, then one value
+SELECT count(*) AS messages, count(DISTINCT filename) AS captures, count(*) FILTER (size = 20) AS size_20,
+  count(*) FILTER (b(h, 19) // 16 = 5) AS player_id, count(*) FILTER (u32(h, 16) IN (0, 1)) AS boolean
+FROM m;
+```
+
+</details>
+
+## 2026-12-25: Add `Shield` (`0x30`) to `SkillId`
+
+- **Upstream:** Not submitted
+- **Change:** [`6fe1e00`](https://github.com/amoeba/ACProtocol/commit/6fe1e001fe926f50b53c949c45b23b4ec7d5d3ee), [#10](https://github.com/amoeba/ACProtocol/pull/10)
+- **Before:** [`protocol.xml` L1122-L1123](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1122-L1123)
+
+`SkillId` went from `MissleWeapons` (`0x2F`) to `DualWield` (`0x31`), so readers that reject unknown values couldn't read any message with Shield in it, such as `Qualities_PrivateUpdateSkill`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | The 48th after `None` (0) is `Shield`, between `MissileWeapons` and `DualWield` | [`Skill.cs` L11-L62](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/Skill.cs#L11-L62) |
+| GDLE | The same: `SHIELD_SKILL` is the 48th after `UNDEF_SKILL` (0) | [`GameStatEnums.h` L929-L979](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameStatEnums.h#L929-979) |
+| Chorizite | **Disagrees:** has the same gap, 0x2F and then 0x31. Its code comes from its own copy of this schema, so it can share the mistake | [`protocol.xml` L1169-L1170](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L1169-L1170) |
+| Pcaps | Retail servers sent skill 0x30 in 376 messages, the same size as those for other skills | Below |
+
+| Opcode | Skill | Size | Messages | Captures |
+|---|---|---|---|---|
+| `0x02DD` `Qualities_PrivateUpdateSkill` | 0x30 | 37 | 294 | 29 |
+| `0x02DD` `Qualities_PrivateUpdateSkill` | Others | 37 | 222,417 | 2,313 |
+| `0x02E1` `Qualities_PrivateUpdateSkillAC` | 0x30 | 13 | 82 | 44 |
+| `0x02E1` `Qualities_PrivateUpdateSkillAC` | Others | 13 | 949 | 45 |
+
+**Not proven:** the name. The messages only have the number, so `Shield` rests on ACE and GDLE.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+-- Opcode, sequence (1 byte), then the skill
+SELECT printf('0x%04X', opcode) AS opcode, hex(data)[11:18] = '30000000' AS is_48, size,
+  count(*) AS messages, count(DISTINCT filename) AS captures
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode IN ('0x02DD'::UINTEGER, '0x02E1'::UINTEGER)
+GROUP BY ALL ORDER BY ALL;
+```
+
+</details>
+
 ## 2026-12-24: Add a case to `ItemProfile` for items without a description
 
 - **Upstream:** Not submitted
@@ -716,7 +998,7 @@ All four values were `0x03912021`, which can't be right for a mask, and nothing 
 
 ## 2025-12-06: Remove `Undef` from `PortalBitmask`
 
-- **Upstream:** Not ready. ACE and GDLE suggest keeping `Undef` and removing `NotPassable` instead. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Upstream:** Replaced by [keeping `Undef`](#2026-12-25-use-undef-for-0-in-portalbitmask)
 - **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
 - **Before:** [`protocol.xml` L2879-L2881](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2879-L2881)
 
@@ -746,7 +1028,7 @@ It had the same value as `Invalid_EmoteType`, 0. Languages such as Rust don't al
 
 ## 2025-12-06: Remove `Observer` from `GameMessageGroup`
 
-- **Upstream:** Not ready. ACE has `Observer` as `0x0B`, so correcting the value may be better than removing it. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Upstream:** Replaced by [the corrected value](#2026-12-25-correct-the-value-of-observer-in-gamemessagegroup)
 - **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
 - **Before:** [`protocol.xml` L58-L61](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L58-L61)
 
