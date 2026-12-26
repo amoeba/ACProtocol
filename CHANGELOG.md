@@ -21,6 +21,92 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-24: Add a case to `ItemProfile` for items without a description
+
+- **Upstream:** Not submitted
+- **Change:** part of [`070f219`](https://github.com/amoeba/ACProtocol/commit/070f219aff84c042d0f804ca068c36e06d8ec0fc), [#7](https://github.com/amoeba/ACProtocol/pull/7)
+- **Before:** [`protocol.xml` L6088-L6095](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6088-L6095)
+
+`ItemProfile` switches on `PwdType`, but only had cases for -1 and 1. Clients send 0, with no description, for every item they buy or sell, so the schema didn't cover any C2S `Vendor_Buy` or `Vendor_Sell` message. This adds an empty case for 0.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Reads only an amount and an ID for each item | [`GameActionBuyItems.cs` L17-L27](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/Actions/GameActionBuyItems.cs#L17-L27), [`GameActionSellItems.cs` L17-L25](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/Actions/GameActionSellItems.cs#L17-L25) |
+| GDLE | Writes 0 when there's no description | [`VendorProfile.cpp` L17-L27](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/VendorProfile.cpp#L17-27) |
+| Chorizite | Reads no description for 0, since its switch ignores values without a case | [`ItemProfile.generated.cs` L56-L65](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/ItemProfile.generated.cs#L56-L65) |
+| Pcaps | Every item bought or sold has 0 in the high byte, and every message's size leaves no room for descriptions | Below |
+
+| Action | Messages | Captures | Items | Exact size without descriptions | Items with a high byte of 0 |
+|---|---|---|---|---|---|
+| `Vendor_Buy` | 4,456 | 522 | 4,534 | 4,456 | 4,534 |
+| `Vendor_Sell` | 1,474 | 320 | 4,540 | 1,474 | 4,540 |
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+-- Opcode, sequence, action, vendor and count (20 bytes), then an amount and ID for each item. Buying
+-- ends with the alternate currency
+SELECT CASE u32(h,8) WHEN 95 THEN 'Vendor_Buy' ELSE 'Vendor_Sell' END AS action,
+  count(*) AS messages, count(DISTINCT filename) AS captures, sum(u32(h,16)) AS items,
+  count(*) FILTER (size = 20 + 8*u32(h,16) + CASE u32(h,8) WHEN 95 THEN 4 ELSE 0 END) AS exact_without_descriptions,
+  sum(len(list_filter(range(0, u32(h,16)), lambda i: b(h, 23 + 8*i) = 0))) AS items_with_high_byte_0
+FROM (SELECT filename, size, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+      WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER
+        AND hex(data[9:12]) IN ('5F000000', '60000000'))
+GROUP BY ALL ORDER BY action;
+```
+
+</details>
+
+## 2026-12-24: Keep the sign of `Amount` in `ItemProfile`
+
+- **Upstream:** Not submitted
+- **Change:** part of [`070f219`](https://github.com/amoeba/ACProtocol/commit/070f219aff84c042d0f804ca068c36e06d8ec0fc), [#7](https://github.com/amoeba/ACProtocol/pull/7)
+- **Before:** [`protocol.xml` L6084](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6084)
+
+`Amount` is a signed 24-bit number, and its description says -1 means an unlimited supply. The mask `0xFFFFFF` dropped the sign, so an unlimited supply came out as 16777215. It's now `(PackedAmount << 8) >> 8`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes the low 24 bits of a signed amount, where -1 is an unlimited supply | [`GameEventApproachVendor.cs` L54-L58](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventApproachVendor.cs#L54-L58) |
+| GDLE | Extends the sign from bit 23 when reading | [`VendorProfile.cpp` L33-L37](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/VendorProfile.cpp#L33-37) |
+| Chorizite | **Disagrees:** `(int)(PackedAmount & 0xFFFFFF)`, like the old schema, though it describes -1 as an unlimited supply | [`ItemProfile.generated.cs` L25-L28](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/ItemProfile.generated.cs#L25-L28) |
+| Pcaps | All 10,004 retail vendor messages with items have `0xFFFFFF` as the first item's amount | Below |
+
+Chorizite's code comes from its own copy of the schema, which has the same mask.
+
+| Low 24 bits of the first item's amount | Messages | Captures | `Amount` before | `Amount` now |
+|---|---|---|---|---|
+| `0xFFFFFF` | 10,004 | 852 | 16777215 | -1 |
+
+This only checks the first item in each message, because finding the others means reading every description.
+
+**For generators:** `PackedAmount` is a `uint`, so this only keeps the sign if the generator does the shifts on a signed value when the subfield is an `int`. `PwdType` already needed that, since its case is -1 and its value is `PackedAmount >> 24`.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+-- Opcode, target, sequence, event, then the vendor. The category string is at 52, then the number of items
+SELECT CASE WHEN a = 16777215 THEN '0xFFFFFF' WHEN a >= 8388608 THEN 'other with the top bit set' WHEN a = 0 THEN '0' ELSE '1 to 0x7FFFFF' END AS amount,
+  count(*) AS messages, count(DISTINCT filename) AS captures
+FROM (SELECT filename, u32(h, item) & 16777215 AS a
+      FROM (SELECT filename, h, 52 + 4*((2 + b(h,52) + 256*b(h,53) + 3) // 4) + 4 AS item
+            FROM (SELECT filename, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+                  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = '62000000'))
+      WHERE u32(h, item - 4) > 0)
+GROUP BY ALL ORDER BY messages DESC;
+```
+
+</details>
+
 ## 2026-12-24: Fix the number of commands in `RawMotionState`
 
 - **Upstream:** Not submitted. Propose it with [the entry below](#2026-12-24-make-the-stance-and-commands-in-rawmotionstate-4-bytes), since both are needed to read these messages
