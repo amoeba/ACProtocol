@@ -21,6 +21,174 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Add `AI_TelegraphCast` to `Command`
+
+- **Upstream:** Not submitted. It needs [the values from `SnowAngelState` on](#2026-12-25-correct-the-values-of-command-from-snowangelstate-on) first
+- **Change:** [`3bb0a03`](https://github.com/amoeba/ACProtocol/commit/3bb0a0308f9a01c76887f1e15557cf58d5637ddf), [#26](https://github.com/amoeba/ACProtocol/pull/26)
+- **Before:** [`protocol.xml` L2313-L2314](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2313-L2314), where the list ends
+
+Servers send command `0x19B`, which wasn't in the list. It's the last command of the 2015 client, which calls it `AI_TelegraphCast`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Disagrees on the name:** has the value as `WoahDuplicate2`, with the comment "Appears to be the same as Motion_Woah" | [`MotionCommand.cs` L419](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L419) |
+| GDLE | Has the value, `0x1000019B`, in its list of command IDs, but no name for it. Its enum ends at `0x19A` | [`Movement.cpp` L690](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Movement.cpp#L690), [`GameEnums.h` L2438](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2438) |
+| Chorizite | Doesn't have it: its list ends at `0x197` | [`protocol.xml` L2359-L2360](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2359-L2360) |
+| Pcaps | Sent 86 times, in 82 messages from 15 captures and 6 servers. All 82 are read to their last byte | Below |
+
+The name comes from the retail client. Its table of command names is in the program itself, and the 2015 build has 412 entries, `0` to `0x19B`. The script below prints the ones that this entry and the next two are about, and the ones beside them, with their full IDs:
+
+```
+0x49 0x80000049 Magic
+0x10E 0x1000010E SkillHealSelf
+0x10F 0x1000010F SkillHealOther
+0x110 0x10000110 CombatEat
+0x111 0x10000111 CombatDrink
+0x112 0x09000112 NextMonster
+0x113 0x09000113 PreviousMonster
+0x114 0x09000114 ClosestMonster
+0x115 0x09000115 NextPlayer
+0x116 0x09000116 PreviousPlayer
+0x117 0x09000117 ClosestPlayer
+0x118 0x43000118 SnowAngelState
+0x19A 0x1000019A OffhandPunchSlowLow
+0x19B 0x1000019B AI_TelegraphCast
+```
+
+This is used instead of ACE's name because it's the game's own, and because it fits what sends the command. All 86 are in the list of commands of `Movement_SetObjectMovement`, and only monsters send them. There are 43 of them, of these kinds:
+
+| Monster | Messages |
+|---|---|
+| A'nekshen Thorn Dancer | 18 |
+| Ruuk Ranger | 17 |
+| A'nekshen Thorn Reaver | 15 |
+| A'nekshen Storm Reaver | 12 |
+| A'nekshen Storm Caller | 10 |
+| Poisonous Brier Wasp | 5 |
+| Oaken Guardian | 3 |
+| Zefir Thorn Reaver | 2 |
+
+**Not proven:** the captures don't prove the name. The same monster cast a spell (`CastSpell`) in the 8 seconds after 42 of the 82 messages, but these monsters cast often anyway.
+
+<details>
+<summary>Queries, also used by the entry below</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO le16(h, o) AS ('0x' || substr(h, o*2+3, 2) || substr(h, o*2+1, 2))::UINTEGER;
+CREATE MACRO le32(h, o) AS (le16(h, o+2) << 16) | le16(h, o);
+-- Movement type 0 with any field or listed command, and the size its flags call for
+CREATE TEMP TABLE motions AS
+  SELECT *, substr(h, 9, 8) AS object, substr(h, 15, 1) = '5' AS player,
+    ((24 + 2 * bit_count(flags & 43) + 4 * bit_count(flags & 84) + 8 * ((flags >> 7) & 127) + 3) // 4) * 4
+      + 4 * (le16(h, 17) & 1) AS expected
+  FROM (SELECT filename, ts, size, hex(data) AS h, le32(hex(data[21:24]), 0) AS flags
+        FROM read_ac_messages('*/*.pcap.zst')
+        WHERE problem IS NULL AND NOT repeated AND opcode = '0xF74C'::UINTEGER AND data[17:17] = '\x00'::BLOB)
+  WHERE flags & 16383 > 0;
+CREATE TEMP TABLE sent AS
+  SELECT 'ForwardCommand' AS field, le16(h, (24 + 2 * (flags & 1))::INT) AS command, * FROM motions WHERE flags & 2 > 0
+  UNION ALL
+  SELECT 'SidestepCommand', le16(h, (24 + 2 * bit_count(flags & 3))::INT), * FROM motions WHERE flags & 8 > 0
+  UNION ALL
+  SELECT 'TurnCommand', le16(h, (24 + 2 * bit_count(flags & 11))::INT), * FROM motions WHERE flags & 32 > 0
+  UNION ALL
+  SELECT 'Commands', le16(h, (24 + 2 * bit_count(flags & 43) + 4 * bit_count(flags & 84) + 8 * i)::INT), * EXCLUDE (i)
+  FROM (SELECT *, unnest(range((flags >> 7) & 127)) AS i FROM motions);
+SELECT printf('0x%X', command) AS command, field, player, count(*) AS uses,
+  count(DISTINCT (filename, ts, h)) AS messages, count(DISTINCT (filename, ts, h)) FILTER (size = expected) AS exact,
+  count(DISTINCT filename) AS captures, count(DISTINCT split_part(filename, '/', -2)) AS servers
+FROM sent WHERE command BETWEEN 271 AND 279 OR command > 410 GROUP BY ALL ORDER BY ALL;
+-- The monsters that send 0x19B, and whether they cast a spell (0xD3) in the next 8 seconds
+CREATE TEMP TABLE telegraphs AS SELECT DISTINCT filename, ts, object FROM sent WHERE command = 411;
+SELECT count(*) AS messages, count(DISTINCT (split_part(filename, '/', -2), object)) AS monsters, count(*) FILTER (EXISTS (
+  FROM sent c WHERE c.command = 211 AND c.field = 'ForwardCommand' AND c.filename = t.filename AND c.object = t.object
+    AND c.ts > t.ts AND c.ts <= t.ts + INTERVAL 8 SECOND)) AS then_cast
+FROM telegraphs t;
+SELECT name, count(DISTINCT (t.filename, t.ts, t.object)) AS messages
+FROM telegraphs t
+JOIN (SELECT filename, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+      WHERE problem IS NULL AND NOT repeated AND opcode = '0xF745'::UINTEGER
+        AND hex(data[5:8]) IN (SELECT object FROM telegraphs)) c
+  ON c.filename = t.filename AND substr(c.h, 9, 8) = t.object
+JOIN (SELECT unnest(['A''nekshen Thorn Dancer', 'A''nekshen Thorn Reaver', 'A''nekshen Storm Caller',
+  'A''nekshen Storm Reaver', 'Zefir Thorn Reaver', 'Ruuk Ranger', 'Poisonous Brier Wasp', 'Oaken Guardian']) AS name) n
+  ON contains(c.h, hex(name::BLOB))
+GROUP BY name ORDER BY messages DESC;
+```
+
+This reads the names from the last retail client, `acclient.exe` with the SHA-256 `bca95bbebed4b9ed1ff09d0da83144e2fc4208f63ad7ada5cb47c3ca207ccba9`. The addresses are only right for that build.
+
+```python
+# Prints the client's own name and full ID for commands. Usage: client.py acclient.exe
+import struct, sys
+exe = open(sys.argv[1], 'rb').read()
+u32 = lambda o: struct.unpack_from('<I', exe, o)[0]
+pe = u32(0x3c); base = u32(pe + 52); first = pe + 24 + (u32(pe + 20) & 0xffff)
+sections = [struct.unpack_from('<4I', exe, first + 40 * i + 8) for i in range(u32(pe + 4) >> 16)]
+def offset(address):
+    return next(o + address - base - v for _, v, size, o in sections if v <= address - base < v + size)
+def text(address):
+    o = offset(address); return exe[o:exe.index(b'\0', o)].decode()
+names, ids = offset(0x804F48), offset(0x8055B8)
+for i in [0x49, *range(0x10E, 0x119), 0x19A, 0x19B]:
+    print(f'0x{i:X} 0x{u32(ids + 4 * i):08X} {text(u32(names + 4 * i))}')
+```
+
+</details>
+
+## 2026-12-26: Correct the names of `Command` from `0x10F` to `0x117`
+
+- **Upstream:** Not submitted. It needs [the values from `SnowAngelState` on](#2026-12-25-correct-the-values-of-command-from-snowangelstate-on) first, which frees `0x115` to `0x117`
+- **Change:** [`422020d`](https://github.com/amoeba/ACProtocol/commit/422020dee58e1df4c3cb083fad8ae796a24063dd), [#26](https://github.com/amoeba/ACProtocol/pull/26)
+- **Before:** [`protocol.xml` L2177-L2182](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2177-L2182)
+
+The client gained three commands at `0x10F` between 2013 and 2015: `SkillHealOther`, `CombatEat` and `CombatDrink`. Everything after them moved up by 3. [An earlier entry](#2026-12-25-correct-the-values-of-command-from-snowangelstate-on) moved the names from `SnowAngelState` on, but left the six before it, so a player who ate in combat was read as `PreviousMonster`. This adds the three commands and moves those six.
+
+| Value | New name | Old name | Full ID in the client | Sent |
+|---|---|---|---|---|
+| `0x10F` | `SkillHealOther` | `NextMonster` | `0x1000010F` | 101 |
+| `0x110` | `CombatEat` | `PreviousMonster` | `0x10000110` | 504 |
+| `0x111` | `CombatDrink` | `ClosestMonster` | `0x10000111` | 1,394 |
+| `0x112` | `NextMonster` | `NextPlayer` | `0x09000112` | 0 |
+| `0x113` | `PreviousMonster` | `PreviousPlayer` | `0x09000113` | 0 |
+| `0x114` | `ClosestMonster` | `ClosestPlayer` | `0x09000114` | 0 |
+| `0x115` | `NextPlayer` | | `0x09000115` | 0 |
+| `0x116` | `PreviousPlayer` | | `0x09000116` | 0 |
+| `0x117` | `ClosestPlayer` | | `0x09000117` | 0 |
+
+**Breaking for generated code:** `NextMonster`, `PreviousMonster`, `ClosestMonster`, `NextPlayer`, `PreviousPlayer` and `ClosestPlayer` are each 3 higher. Code that uses them still compiles, but then means another value.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Disagrees on `0x110` to `0x114`:** has the old names. It has `SkillHealOther` at `0x10F`, with `NextMonster` commented out, and nothing at `0x115` to `0x117`. Its comments also list `0x1000010f` to `0x10000111` as motions that collide with the old names | [`MotionCommand.cs` L278-L287](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L278-L287) |
+| GDLE | **Disagrees on `0x10F` to `0x114`:** its enum has the old names, and `Unk115` to `Unk117`. But its list of full IDs is the same as the client's, so it has `0x10000110` where its enum has `0x9000110` | [`GameEnums.h` L2296-L2306](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2296-2306), [`Movement.cpp` L550-L558](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Movement.cpp#L550-558) |
+| Chorizite | **Disagrees:** has the old names | [`protocol.xml` L2223-L2228](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2223-L2228) |
+| Pcaps | Servers sent `0x10F` to `0x111` 1,999 times, only for players. All of those messages are read to their last byte | The query of the entry above |
+
+The new names are the 2015 client's own, as listed in the entry above with their full IDs. The first two digits are the kind of command: `10` is an action that a character plays, and `09` is a command of the interface. That fits the captures, which only have the first three. The old names were commands of the interface, so a server had no reason to send them.
+
+**Not proven:** `0x112` to `0x117` are never sent in the captures, so those names rest on the client alone. For `0x110` and `0x111`, the captures show that they're actions of players, but not which is eating and which is drinking. That also rests on the client.
+
+## 2026-12-26: Rename `Magi` to `Magic` in `Command`
+
+- **Upstream:** Not submitted
+- **Change:** [`5f6b29e`](https://github.com/amoeba/ACProtocol/commit/5f6b29ea96fb60ee94e71eb03dee7f13de6dc48c), [#26](https://github.com/amoeba/ACProtocol/pull/26)
+- **Before:** [`protocol.xml` L1979](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1979)
+
+Command `0x49` is the stance for casting spells. Its name was missing the last letter. `StanceMode` already has it as `Magic`. The value stays the same.
+
+**Breaking for generated code:** `Command.Magi` is now `Command.Magic`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | `Magic` | [`MotionCommand.cs` L80](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L80) |
+| GDLE | `Motion_Magic` | [`GameEnums.h` L2098](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2098) |
+| Chorizite | **Disagrees:** `Magi`, from its copy of the schema | [`protocol.xml` L2025](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2025) |
+| Pcaps | Doesn't apply: names aren't sent | |
+
+The 2015 client also calls it `Magic`, as listed [two entries up](#2026-12-26-add-ai_telegraphcast-to-command).
+
 ## 2026-12-26: Add `Overpower` to `AttackConditionsMask`
 
 - **Upstream:** Not submitted
@@ -738,7 +906,7 @@ ORDER BY ALL;
 - **Change:** [`5bc803c`](https://github.com/amoeba/ACProtocol/commit/5bc803c57c365e6115de314873f53df8a9053010), [#15](https://github.com/amoeba/ACProtocol/pull/15)
 - **Before:** [`protocol.xml` L2183-L2313](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2183-L2313)
 
-The last 131 values of `Command`, from `SnowAngelState` to `OffhandPunchSlowLow`, were 3 too low. `SnowAngelState` was `0x115` and is now `0x118`, and so on. With the old values, a player who sits down (`0x13D`) was read as pointing left. The 277 values before them were right.
+The last 131 values of `Command`, from `SnowAngelState` to `OffhandPunchSlowLow`, were 3 too low. `SnowAngelState` was `0x115` and is now `0x118`, and so on. With the old values, a player who sits down (`0x13D`) was read as pointing left. The last 6 names before them, from `0x10F` to `0x114`, were wrong too, and [a later entry](#2026-12-26-correct-the-names-of-command-from-0x10f-to-0x117) corrects them.
 
 | Source | What it does | Citation |
 |---|---|---|
@@ -763,7 +931,7 @@ The old list ended at `0x197`. In `Movement_SetObjectMovement`, servers sent the
 
 **Not proven:** the texts confirm 7 values. The rest rely on ACE and GDLE.
 
-**Still missing:** `0x19B`, which servers sent 78 times. ACE calls it [`WoahDuplicate2`](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L419), and GDLE doesn't have it.
+**Missing until 2026-12-26:** `0x19B`, which servers sent 86 times, and `0x115` to `0x117`. They're in [this entry](#2026-12-26-add-ai_telegraphcast-to-command) and [this one](#2026-12-26-correct-the-names-of-command-from-0x10f-to-0x117).
 
 **Breaking for generated code:** the 131 names keep their order, but each has a new value.
 
@@ -797,7 +965,7 @@ CREATE MACRO le32(h, o) AS (le16(h, o+2) << 16) | le16(h, o);
 CREATE TEMP TABLE motions AS
   SELECT hex(data) AS h, le32(hex(data[21:24]), 0) AS flags FROM read_ac_messages('*/*.pcap.zst')
   WHERE problem IS NULL AND NOT repeated AND opcode = '0xF74C'::UINTEGER
-    AND data[17:17] = '\x00'::BLOB AND le32(hex(data[21:24]), 0) & 8063 > 0;
+    AND data[17:17] = '\x00'::BLOB AND le32(hex(data[21:24]), 0) & 16383 > 0;
 WITH fields AS (
   SELECT 'forward command' AS field, le16(h, (24 + 2 * (flags & 1))::INT) AS command
   FROM motions WHERE (flags & 2) > 0
