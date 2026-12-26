@@ -21,6 +21,126 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Read the item types of dwelling hooks as 4 bytes
+
+- **Upstream:** Not submitted
+- **Change:** [`04d0e8f`](https://github.com/amoeba/ACProtocol/commit/04d0e8f90a8a9b6b85f45af8691696ea7669f547), [#27](https://github.com/amoeba/ACProtocol/pull/27)
+- **Before:** [`protocol.xml` L6193](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6193), [L6327](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6327)
+
+`HookItemTypes` says which types of items a dwelling hook can hold. It was a `HookType` of 2 bytes, but it's an `ItemType` of 4, in both `PublicWeenieDesc` and `OldPublicWeenieDesc`. With 2 bytes, every hook in a house was misread: the field after it, `HookType`, got the other half of the number, and 4 bytes were left over at the end.
+
+**Breaking for generated code:** the type of `HookItemTypes` changes from `HookType` to `ItemType`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes a `uint`, and names its values with `ItemType`. It has no `OldPublicWeenieDesc`: it always sends the new one | [`WorldObject_Networking.cs` L195-L196](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/WorldObject_Networking.cs#L195-L196), [`PropertyInt.cs` L722-L726](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/Properties/PropertyInt.cs#L722-L726), [`GameEventApproachVendor.cs` L57](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventApproachVendor.cs#L57) |
+| GDLE | Reads and writes a `uint32_t` as an `ITEM_TYPE`, and reads the same in the old description | [Read](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L169-170), [written](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.cpp#L314-315), [old](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/OldPublicWeenieDesc.cpp#L138-139) |
+| Chorizite | **Disagrees:** has 2 bytes and `HookType` in both, as the old schema that it's generated from | [`PublicWeenieDesc` L322](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/PublicWeenieDesc.generated.cs#L322), [`OldPublicWeenieDesc` L294](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/OldPublicWeenieDesc.generated.cs#L294) |
+| Pcaps | Every hook fits 4 bytes, and none fit 2 | Below |
+
+Chorizite only repeats the old schema, so it isn't a second source for 2 bytes.
+
+The hooks that the query covers, by message:
+
+| Message | Hooks | Fit 4 bytes | Fit 2 bytes |
+|---|---|---|---|
+| `Item_CreateObject` | 775,841 | 775,841 | 0 |
+| `Item_UpdateObject` | 802 | 802 | 0 |
+
+`HookType`, the next field, only makes sense after 4 bytes:
+
+| `HookItemTypes` | `HookType` after 4 bytes | After 2 bytes | Hooks |
+|---|---|---|---|
+| `0xFFFFFFFF` | `0x1`, floor | `0xFFFF` | 227,680 |
+| `0xFFFFFFFF` | `0x2`, wall | `0xFFFF` | 446,286 |
+| `0xFFFFFFFF` | `0x4`, ceiling | `0xFFFF` | 68,880 |
+| `0xFFFFFFFF` | `0x8`, yard | `0xFFFF` | 28,940 |
+| `0xFFFFFFFF` | `0x10`, roof | `0xFFFF` | 4,857 |
+
+Reading every object with asheron-rs gives the same for all 825,347 hooks in `Item_CreateObject` and 849 in `Item_UpdateObject`. With 4 bytes, each is read to the last byte, and written back exactly as it was. No hook has a field after `HookType`, such as `IconOverlay`.
+
+The client's own code agrees. It isn't public. `PublicWeenieDesc::UnPack` has the first of these, and `OldPublicWeenieDesc::UnPack` the second:
+
+```c
+if ( v7 & 0x20000000 )
+{
+  v4->_hook_item_types = *(_DWORD *)*v3;
+  *v3 = (char *)*v3 + 4;
+}
+```
+
+```c
+if ( v6 & 0x20000000 )
+{
+  v4[35].m_buffer = *(AC1Legacy::PSRefBuffer<char> **)*v3;
+  *v3 = (char *)*v3 + 4;
+}
+```
+
+Both classes declare it as `ITEM_TYPE _hook_item_types`. `ItemHolder::CheckHookStatus` compares it to the type of the item that goes on the hook:
+
+```c
+v4 = container->pwd._hook_item_types;
+// ...
+return (v4 & ween_obj->InqType(ween_obj)) != 0;
+```
+
+**Not proven:** the captures have no `OldPublicWeenieDesc`, so its size comes from the client and GDLE. They also don't show what the values mean, since all hooks have `0xFFFFFFFF` (everything). That comes from ACE, GDLE and the client.
+
+<details>
+<summary>Query</summary>
+
+It covers objects whose `ObjDesc` has no palettes, textures or models: 776,643 of the 826,196 hooks. The others show an item that has some.
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO u8(h, o) AS ('0x' || substr(h, 2*o+1, 2))::UINTEGER;
+CREATE MACRO u16(h, o) AS u8(h, o) + 256 * u8(h, o+1);
+CREATE MACRO u32(h, o) AS (u16(h, o) + 65536::UBIGINT * u16(h, o+2))::BIGINT;
+CREATE MACRO text_size(h, o) AS 4 * ((2 + u16(h, o) + 3) // 4);
+CREATE MACRO packed_size(h, o) AS CASE WHEN u16(h, o) >= 32768 THEN 4 ELSE 2 END;
+CREATE MACRO has(flags, mask) AS (flags & mask::BIGINT) <> 0;
+CREATE MACRO how_many(flags, masks) AS len(list_filter(masks, lambda m: has(flags, m)));
+-- Objects that look like their model (an ObjDesc without changes) and hold nothing in their hands
+CREATE TEMP TABLE object AS
+  SELECT h, size, opcode, u32(h, 12) AS physics, 20 AS o
+  FROM (SELECT hex(data) AS h, octet_length(data) AS size, opcode
+        FROM read_ac_messages('*/*.pcap.zst')
+        WHERE problem IS NULL AND NOT repeated AND opcode IN ('0xF745'::UINTEGER, '0xF7DB'::UINTEGER)
+          AND hex(data[9:12]) = '11000000')
+  WHERE NOT has(u32(h, 12), '0x40');
+-- Skip the PhysicsDesc: movement, then fields of a fixed size, then 9 sequences with padding
+CREATE TEMP TABLE description AS
+  SELECT h, size, opcode, u32(h, d) AS flags, d + 4 + text_size(h, d + 4) AS class
+  FROM (SELECT *, o + CASE WHEN has(physics, '0x10000')
+            THEN 4 + u32(h, o) + CASE WHEN u32(h, o) > 0 THEN 4 ELSE 0 END ELSE 0 END
+          + 32 * how_many(physics, ['0x8000']) + 12 * how_many(physics, ['0x4','0x8','0x10'])
+          + 8 * how_many(physics, ['0x20'])
+          + 4 * how_many(physics, ['0x20000','0x2','0x800','0x1000','0x1','0x80','0x100','0x200',
+              '0x40000','0x2000','0x4000']) + 20 AS d
+        FROM object)
+  WHERE has(u32(h, d), '0x20000000');
+-- Skip the class, icon, type, behavior and padding, and the fields before HookItemTypes
+CREATE TEMP TABLE hook AS
+  SELECT *, rest + 4 * how_many(flags, ['0x8','0x10','0x20','0x80000','0x80','0x4000','0x8000',
+        '0x10000','0x20000','0x40000','0x1000000','0x2000000'])
+      + 2 * how_many(flags, ['0x100','0x400','0x800','0x1000','0x2000','0x8000000','0x200000','0x400000'])
+      + how_many(flags, ['0x2','0x4','0x200','0x100000','0x800000']) AS o
+  FROM (SELECT *, 4 * ((icon + packed_size(h, icon) + 8 + 3) // 4) AS rest
+        FROM (SELECT *, class + packed_size(h, class) AS icon FROM description));
+-- With these flags, only HookType and padding follow
+SELECT opcode = '0xF7DB'::UINTEGER AS update, count(*) AS messages,
+  count(*) FILTER (flags IN ('0x3020003A'::BIGINT, '0x3220003A'::BIGINT)) AS known_flags,
+  count(*) FILTER (4 * ((o + 4 + 2 + 3) // 4) = size) AS fits_4_bytes,
+  count(*) FILTER (4 * ((o + 2 + 2 + 3) // 4) = size) AS fits_2_bytes
+FROM hook GROUP BY ALL ORDER BY ALL;
+SELECT format('0x{:X}', u32(h, o)) AS hook_item_types, format('0x{:X}', u16(h, o + 4)) AS hook_type,
+  format('0x{:X}', u16(h, o + 2)) AS old_hook_type, count(*) AS messages
+FROM hook GROUP BY ALL ORDER BY ALL;
+```
+
+</details>
+
 ## 2026-12-26: Add `AI_TelegraphCast` to `Command`
 
 - **Upstream:** Not submitted. It needs [the values from `SnowAngelState` on](#2026-12-25-correct-the-values-of-command-from-snowangelstate-on) first
