@@ -21,6 +21,60 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Add the lists of items to `Trade`
+
+- **Upstream:** Not submitted
+- **Change:** [`d6b2923`](https://github.com/amoeba/ACProtocol/commit/d6b292300b324bb279275d6a044165bcb144b070), [#21](https://github.com/amoeba/ACProtocol/pull/21)
+- **Before:** [`protocol.xml` L6341-L6348](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6341-L6348)
+
+`Trade`, which the client sends when a player accepts, ends with two lists: what the player offers, and what the other player offers. The schema didn't have them, so a server couldn't check that both players agree on the same items.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Doesn't read them. It reads the fields before them and ignores the rest | [`GameActionAcceptTrade.cs` L11-L18](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/Actions/GameActionAcceptTrade.cs#L11-L18) |
+| GDLE | Doesn't read any of `Trade` | [`ClientEvents.cpp` L3310-L3318](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L3310-3318) |
+| Chorizite | **Disagrees:** doesn't have them, like the old schema | [`protocol.xml` L6383-L6390](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6383-L6390) |
+| Pcaps | All 335 messages fit exactly with the lists, and none without | Below |
+
+| Messages | Captures | Fit with the lists | Fit without | Most items offered | Most items asked for |
+|---|---|---|---|---|---|
+| 335 | 109 | 335 | 0 | 48 | 48 |
+
+The size is 12 bytes of header, 28 bytes of fields, and for each list 4 bytes for its length and 8 for each item.
+
+The decompiled client writes both lists at the end. From `Trade::Pack`:
+
+```cpp
+    *v9 = v3->_p_accepted;
+    *addr = (char *)*addr + 4;
+    v3->_self_list.Pack((PackObj *)v3 + 1, addr, size);
+    v3->_partner_list.Pack((PackObj *)v3 + 5, addr, size);
+```
+
+Both are `PackableList<ContentProfile>` in its `Trade` struct.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO u32(d, i) AS ('0x' || hex(d[i+3:i+3]) || hex(d[i+2:i+2]) || hex(d[i+1:i+1]) || hex(d[i:i]))::UINTEGER::INTEGER;
+WITH accepts AS (
+  SELECT filename, size, data, u32(data, 41) AS offered
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER AND hex(data[9:12]) = 'FA010000'
+), lists AS (
+  SELECT *, u32(data, 45 + 8 * offered) AS asked FROM accepts
+)
+SELECT count(*) AS messages, count(DISTINCT filename) AS captures,
+  count(*) FILTER (size = 48 + 8 * offered + 8 * asked) AS fits_with_lists,
+  count(*) FILTER (size = 40) AS fits_without,
+  max(offered) AS most_offered, max(asked) AS most_asked
+FROM lists;
+```
+
+</details>
+
 ## 2026-12-25: Add `Graze` and `Magic` to `StanceMode`
 
 - **Upstream:** Not submitted
