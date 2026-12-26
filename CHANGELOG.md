@@ -21,6 +21,62 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-25: Correct the values of `Command` from `SnowAngelState` on
+
+- **Upstream:** Not submitted
+- **Change:** [`5bc803c`](https://github.com/amoeba/ACProtocol/commit/5bc803c57c365e6115de314873f53df8a9053010), [#15](https://github.com/amoeba/ACProtocol/pull/15)
+- **Before:** [`protocol.xml` L2183-L2313](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2183-L2313)
+
+The last 131 values of `Command`, from `SnowAngelState` to `OffhandPunchSlowLow`, were 3 too low. `SnowAngelState` was `0x115` and is now `0x118`, and so on. With the old values, a player who sits down (`0x13D`) was read as pointing left. The 277 values before them were right.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Has all 131 with the new values, from `0x118` to `0x19A` | [`MotionCommand.cs` L288-L418](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L288-L418) |
+| GDLE | Has 104 of them, all with the new values. It keeps the old ones in a comment below | [`GameEnums.h` L2308-L2438](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2308-2438), [the comment](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L2440-2571) |
+| Chorizite | **Disagrees:** has the old values, from its own copy of the schema | [`protocol.xml` L2229-L2359](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2229-L2359) |
+| Pcaps | Clients' emote texts match the new values | Below |
+
+When a player uses an emote, the client sends its text (`Communication_SoulEmote`) and its pose (`ForwardCommand` in `Movement_MoveToState`). These are all the texts that were sent within 0.3 seconds of a pose of `0x115` or more in at least 2 captures. They're the game's own texts, not typed by players.
+
+| Text | Pose sent | Messages | Captures | New name | Old name |
+|---|---|---|---|---|---|
+| dances, "Look at me! I'm dancin crazy!" | `0x144` | 71 | 38 | `DrudgeDanceState` | `ThinkerState` |
+| decides to rest for a while. | `0x11B` | 53 | 26 | `AFKState` | `LogOut` |
+| sits down. | `0x13D` | 49 | 34 | `SitState` | `PointLeftState` |
+| plays dead. | `0x145` | 22 | 14 | `PossumState` | `HaveASeatState` |
+| gets really comfortable. | `0x13F` | 7 | 6 | `SitBackState` | `TalktotheHandState` |
+| makes a snow angel. | `0x118` | 6 | 5 | `SnowAngelState` | `AFKState` |
+| ponders life for a while. | `0x11C` | 5 | 4 | `MeditateState` | `DoubleSlashLow` |
+
+**Not proven:** the captures confirm these 7 values. The rest rely on ACE and GDLE, and 27 of them, such as `TradePanel`, on ACE alone.
+
+**Breaking for generated code:** the 131 names keep their order, but each has a new value.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO le16(h, o) AS ('0x' || substr(h, o*2+3, 2) || substr(h, o*2+1, 2))::UINTEGER;
+CREATE MACRO le32(h, o) AS (le16(h, o+2) << 16) | le16(h, o);
+CREATE TEMP TABLE actions AS
+  SELECT filename, ts, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER
+    AND hex(data[9:12]) IN ('1CF60000', 'E1010000');
+CREATE TEMP TABLE texts AS
+  SELECT filename, ts, decode(from_hex(substr(h, 29, le16(h, 12) * 2))) AS text FROM actions
+  WHERE le32(h, 8) = 481;
+CREATE TEMP TABLE poses AS
+  SELECT filename, ts, le32(h, (16 + 4 * bit_count(le32(h, 12) & 3))::INT) AS pose FROM actions
+  WHERE le32(h, 8) = 63004 AND (le32(h, 12) & 4) > 0;
+SELECT text, printf('0x%x', pose) AS pose, count(*) AS messages, count(DISTINCT t.filename) AS captures
+FROM texts t JOIN poses p ON t.filename = p.filename AND abs(epoch_ms(p.ts) - epoch_ms(t.ts)) <= 300
+WHERE pose >> 24 = 67 AND (pose & 65535) >= 277
+GROUP BY ALL HAVING captures >= 2 ORDER BY messages DESC;
+```
+
+</details>
+
 ## 2026-12-25: Use `Undef` for 0 in `PortalBitmask`
 
 - **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
