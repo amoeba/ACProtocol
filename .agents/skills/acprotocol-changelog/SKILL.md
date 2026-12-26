@@ -58,6 +58,7 @@ Leave out **Not proven** if there's nothing to put there. If names change, add *
 | `Not ready` | Say what's missing or wrong |
 | `Submitted` | Link the upstream PR |
 | `Merged` | Link the upstream PR and give the date |
+| `Replaced` | Link the later entry that replaces it |
 
 ## Evidence
 
@@ -86,7 +87,7 @@ For pcaps:
 ## Updating entries
 
 - If you find better evidence, or a mistake in the evidence, edit the entry.
-- If a later change replaces or fixes an earlier one, add a new entry and link the two.
+- If a later change replaces or fixes an earlier one, add a new entry, link the two, and set the earlier one to `Replaced` if it no longer stands on its own.
 - When the upstream status changes, update **Upstream**.
 
 ## Proposing a change upstream

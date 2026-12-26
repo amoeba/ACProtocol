@@ -4,7 +4,7 @@ Changes to `protocol.xml` in this fork, compared to [ACClientLib/ACProtocol](htt
 
 - Newest first, one change per entry, dated by when the change was made.
 - **Before** links to the lines the change replaces.
-- **Upstream** says where the change stands: `Not submitted`, `Submitted`, `Merged`, or `Not ready` and why.
+- **Upstream** says where the change stands: `Not submitted`, `Submitted`, `Merged`, `Replaced` by a later entry, or `Not ready` and why.
 - To add or update an entry, follow [the `acprotocol-changelog` skill](.agents/skills/acprotocol-changelog/SKILL.md).
 
 ## Sources
@@ -20,6 +20,125 @@ Changes to `protocol.xml` in this fork, compared to [ACClientLib/ACProtocol](htt
 The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-ac-pcap). Run them from the folder that holds the server folders.
 
 ---
+
+## 2026-12-24: Fix the number of commands in `RawMotionState`
+
+- **Upstream:** Not submitted. Propose it with [the entry below](#2026-12-24-make-the-stance-and-commands-in-rawmotionstate-4-bytes), since both are needed to read these messages
+- **Change:** [`7a37db7`](https://github.com/amoeba/ACProtocol/commit/7a37db77568c6c8a65b587b6a2bc45b819aecfcb), [#6](https://github.com/amoeba/ACProtocol/pull/6)
+- **Before:** [`protocol.xml` L6378](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6378)
+
+`CommandListLength` is the 5 bits after the 11 flags, but the mask was `0xF8` instead of `0x1F`. `0xF8` drops the low 3 bits, so the count was 0 whenever there were fewer than 8 commands. The commands, such as `Laugh`, were then read as the start of the position.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | `PackedFlags >> 11`, with no mask | [`RawMotionState.cs` L59-L60](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Motion/RawMotionState.cs#L59-L60) |
+| GDLE | 11 one-bit flags, then `num_actions : 5` | [`Movement.h` L103-L114](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Movement.h#L103-114) |
+| Chorizite | **Disagrees:** `(Flags >> 11) & 0xF8`, like the old schema | [`RawMotionState.generated.cs` L31](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/RawMotionState.generated.cs#L31) |
+| Pcaps | All 3,714 retail messages with commands fit exactly with `0x1F`. None fit with `0xF8` | Below |
+
+Chorizite's code comes from its own copy of the schema, which has the same mistake. The captures contradict it.
+
+| Commands | Messages | Captures | Count with `0xF8` | Exact with `0x1F` | Exact with `0xF8` |
+|---|---|---|---|---|---|
+| 0 | 8,758,532 | 3,467 | 0 | 8,758,532 | 8,758,532 |
+| 1 | 2,211 | 364 | 0 | 2,211 | 0 |
+| 2 | 242 | 53 | 0 | 242 | 0 |
+| 3 | 146 | 26 | 0 | 146 | 0 |
+| 4 | 144 | 16 | 0 | 144 | 0 |
+| 5 | 157 | 13 | 0 | 157 | 0 |
+| 6 | 814 | 13 | 0 | 814 | 0 |
+
+Both columns use 4-byte fields, from the entry below.
+
+For example, one message has flags `0x801`. That's bit 0, for `CurrentHoldkey`, and a count of 1:
+
+```
+01080000            Flags
+02000000            CurrentHoldkey
+8000 0180 0000803F  Command 0x80 (Laugh), sequence 1 (autonomous), speed 1.0
+```
+
+The captures never have more than 6 commands, so they don't show that the count is 5 bits wide. GDLE does, and so does the retail client. Its source isn't public, so this is from a decompiled copy, in `RawMotionState::UnPack` (`RawMotionState.cpp`), where `v4` is the flags:
+
+```cpp
+v5 = (unsigned __int16)v4 >> 11;
+```
+
+Taking the top 5 bits of a 16-bit value is the same as `(Flags >> 11) & 0x1F`.
+
+**Both fixes together:** with code generated from this fork's old schema, asheron-rs could read 718,768 of the 8,762,246 retail `Movement_MoveToState` messages. With both fixes, it reads every one to the last byte and writes the same bytes back.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+-- The flags are at 12, then up to 11 4-byte fields, 8 bytes for each queued command, a 32-byte position, four
+-- 2-byte sequences and a contact byte, padded to 4 bytes
+SELECT (f >> 11) & 31 AS new_count, (f >> 11) & 248 AS old_count, count(*) AS messages, count(DISTINCT filename) AS captures,
+  count(*) FILTER (size = ((57 + 4*bit_count(f & 2047) + 8*new_count + 3) // 4)*4) AS new_exact,
+  count(*) FILTER (size = ((57 + 4*bit_count(f & 2047) + 8*old_count + 3) // 4)*4) AS old_exact,
+  count(*) FILTER (f >> 16 > 0) AS flags_above_16_bits
+FROM (SELECT filename, size, u32(h, 12) AS f
+      FROM (SELECT filename, size, hex(data[1:16]) AS h FROM read_ac_messages('*/*.pcap.zst')
+            WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER AND size >= 57)
+      WHERE u32(h, 8) = '0xF61C'::UINTEGER)
+GROUP BY ALL ORDER BY ALL;
+```
+
+</details>
+
+## 2026-12-24: Make the stance and commands in `RawMotionState` 4 bytes
+
+- **Upstream:** Not submitted
+- **Change:** [`cb76555`](https://github.com/amoeba/ACProtocol/commit/cb7655529e9157080946528c47a0ff809f4a92c3), [#6](https://github.com/amoeba/ACProtocol/pull/6). Replaces [the change to `Command`](#2025-12-14-use-command-for-the-commands-in-rawmotionstate)
+- **Before:** [`protocol.xml` L6385-L6406](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6385-L6406)
+
+`CurrentStyle`, `ForwardCommand`, `SidestepCommand` and `TurnCommand` were 2 bytes, so every field after the first of them was misread. They're 4-byte motion IDs, so they're now a `uint`, like `Motion` in `Movement_DoMovementCommand`. This affects C2S `Movement_MoveToState`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Reads all four as a `uint` | [`RawMotionState.cs` L64-L79](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Motion/RawMotionState.cs#L64-L79) |
+| GDLE | Reads all four as a `uint32_t` | [`Movement.cpp` L840-L878](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Movement.cpp#L840-878) |
+| Chorizite | **Disagrees:** reads them as a `ushort`, like the old schema | [`RawMotionState.generated.cs` L95-L118](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/RawMotionState.generated.cs#L95-L118) |
+| Pcaps | All 8,040,561 retail messages with any of these fields fit exactly as a `uint`. None fit as a `ushort` | Below |
+
+Chorizite's code comes from its own copy of the schema, which has the same mistake. The captures contradict it.
+
+| Messages | Count | Exact as `uint` | Exact as `ushort` |
+|---|---|---|---|
+| With any of the four fields | 8,040,561 | 8,040,561 | 0 |
+| With none of them | 721,685 | 721,685 | 721,685 |
+
+The values are full motion IDs. The most common `ForwardCommand` is `0x45000005` (4,381,059 messages), which ACE has as `WalkForward`: [`MotionCommand.cs` L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L12). The low 16 bits are the matching `Command` or `StanceMode`.
+
+**Breaking for generated code:** the four fields change from `StanceMode` and `MovementCommand` to `uint`.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
+CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
+-- The flags are at 12, then up to 11 fields, 8 bytes for each queued command, a 32-byte position, four 2-byte
+-- sequences and a contact byte, padded to 4 bytes. 294 (0x126) is the stance and three commands
+CREATE TEMP TABLE r AS SELECT size, f,
+    ((16 + 4*bit_count(f & 2047) + 8*(f >> 11) + 41 + 3) // 4)*4 AS as_uint,
+    ((16 + 4*bit_count(f & 2047) - 2*bit_count(f & 294) + 8*(f >> 11) + 41 + 3) // 4)*4 AS as_ushort,
+    CASE WHEN f & 4 > 0 THEN u32(h, 16 + 4*bit_count(f & 3)) END AS forward
+  FROM (SELECT size, h, u32(h, 12) AS f
+        FROM (SELECT size, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
+              WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER AND size >= 57)
+        WHERE u32(h, 8) = '0xF61C'::UINTEGER);
+SELECT f & 294 > 0 AS has_these_fields, count(*) AS messages, count(*) FILTER (size = as_uint) AS exact_as_uint,
+  count(*) FILTER (size = as_ushort) AS exact_as_ushort FROM r GROUP BY ALL ORDER BY ALL;
+SELECT printf('0x%08X', forward) AS forward, count(*) AS n FROM r WHERE forward IS NOT NULL GROUP BY ALL ORDER BY n DESC LIMIT 4;
+```
+
+</details>
 
 ## 2026-12-22: Add S2C message `0xF7C2`
 
@@ -199,51 +318,11 @@ SELECT printf('0x%02X', forward) AS forward, count(*) AS n FROM m WHERE forward 
 
 ## 2025-12-14: Use `Command` for the commands in `RawMotionState`
 
-- **Upstream:** Not ready. These fields are 4 bytes, but `Command` is a `ushort`, so they're still misread
+- **Upstream:** Replaced by [4-byte fields](#2026-12-24-make-the-stance-and-commands-in-rawmotionstate-4-bytes)
 - **Change:** part of [`f890264`](https://github.com/amoeba/ACProtocol/commit/f89026477917aef4b8d011ba4c6e170dfe2f81bc)
 - **Before:** [`protocol.xml` L6385-L6406](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6385-L6406)
 
-This made the same change as the entry above to the motion state that clients send. It lets `ForwardCommand` be any motion, but the fields were already the wrong size, and still are. `CurrentStyle` has the same problem.
-
-| Source | What it does | Citation |
-|---|---|---|
-| ACE | **Disagrees:** reads the stance and all three commands as a `uint` | [`RawMotionState.cs` L64-L79](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Motion/RawMotionState.cs#L64-L79) |
-| GDLE | **Disagrees:** reads the stance and all three commands as a `uint32_t` | [`Movement.cpp` L840-L878](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Movement.cpp#L840-878) |
-| Chorizite | Reads them as a `ushort`, with the same mistake | [`RawMotionState.generated.cs` L95-L118](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Types/RawMotionState.generated.cs#L95-L118) |
-| Pcaps | **Disagree:** all 8,040,561 retail messages with any of these fields fit exactly as a `uint`. None fit as a `ushort` | Below |
-
-| C2S `Movement_MoveToState` | Messages | Exact as `uint` | Exact as `ushort` |
-|---|---|---|---|
-| With any of the four fields | 8,040,561 | 8,040,561 | 0 |
-| With none of them | 721,685 | 721,685 | 721,685 |
-
-The values are full motion IDs, such as `0x45000005` (4,381,059 messages), which ACE has as `WalkForward`: [`MotionCommand.cs` L12](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/MotionCommand.cs#L12). `Command` only has the low 16 bits.
-
-**To do:** make these four fields 4 bytes, as a new entry.
-
-<details>
-<summary>Query</summary>
-
-```sql
-LOAD ac_pcap;
-CREATE MACRO b(h, o) AS ('0x' || substr(h, 2*o+1, 2))::BIGINT;
-CREATE MACRO u32(h, o) AS b(h,o) + 256*b(h,o+1) + 65536*b(h,o+2) + 16777216*b(h,o+3);
--- The flags are at 12, then up to 11 fields, 8 bytes for each queued command, a 32-byte position, four 2-byte
--- sequences and a contact byte, padded to 4 bytes. 294 (0x126) is the stance and three commands
-CREATE TEMP TABLE r AS SELECT size, f,
-    ((16 + 4*bit_count(f & 2047) + 8*(f >> 11) + 41 + 3) // 4)*4 AS as_uint,
-    ((16 + 4*bit_count(f & 2047) - 2*bit_count(f & 294) + 8*(f >> 11) + 41 + 3) // 4)*4 AS as_ushort,
-    CASE WHEN f & 4 > 0 THEN u32(h, 16 + 4*bit_count(f & 3)) END AS forward
-  FROM (SELECT size, h, u32(h, 12) AS f
-        FROM (SELECT size, hex(data) AS h FROM read_ac_messages('*/*.pcap.zst')
-              WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER AND size >= 57)
-        WHERE u32(h, 8) = '0xF61C'::UINTEGER);
-SELECT f & 294 > 0 AS has_these_fields, count(*) AS messages, count(*) FILTER (size = as_uint) AS exact_as_uint,
-  count(*) FILTER (size = as_ushort) AS exact_as_ushort FROM r GROUP BY ALL ORDER BY ALL;
-SELECT printf('0x%08X', forward) AS forward, count(*) AS n FROM r WHERE forward IS NOT NULL GROUP BY ALL ORDER BY n DESC LIMIT 4;
-```
-
-</details>
+This made the same change as the entry above to the motion state that clients send. The type was still wrong: `Command` is 2 bytes, but these fields are 4. The entry that replaces this one has the evidence.
 
 ## 2025-12-10: Rename `InterpertedMotionState` to `InterpretedMotionState`
 
