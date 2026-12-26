@@ -21,6 +21,52 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Add `Writing_BookModifyPageResponse`
+
+- **Upstream:** Not submitted
+- **Change:** [`ff4d2b1`](https://github.com/amoeba/ACProtocol/commit/ff4d2b1bd225ba5dae5505bfcd52d9581dc5ea07), [#18](https://github.com/amoeba/ACProtocol/pull/18)
+- **Before:** [`protocol.xml` L189-L190](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L189-L190) and [L7456](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7456), which it goes before
+
+Servers answer each edited page (`Writing_BookModifyPage`, action `0x00AB`) with event `0x00B5`, which the schema didn't have. It has the book, the page and whether it worked, like the answers to adding and deleting a page (`0x00B6` and `0x00B7`).
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Sends it after each edit, with these fields | [`GameEventType.cs` L22](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/GameEventType.cs#L22), [`GameEventBookModifyPageResponse.cs` L7-L13](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventBookModifyPageResponse.cs#L7-L13), [`Player_Book.cs` L99](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/Player_Book.cs#L99) |
+| GDLE | Doesn't have it: it ignores edits, so it never answers them | [`ClientEvents.cpp` L2967-L2971](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L2967-2971) |
+| Chorizite | Doesn't have it, like the old schema | [`protocol.xml` L194-L195](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L194-L195) |
+| Pcaps | 246 retail messages in 40 captures, one for each of the 246 edits, always with the same book and page. All are 12 bytes after the event's opcode, and all say that it worked | Below |
+
+| Answers | Captures | Size | Success = 1 | Edits | Answers to the same book and page as an edit in the 30 seconds before |
+|---|---|---|---|---|---|
+| 246 | 40 | 28 bytes, all of them | 246 | 246 | 246 |
+
+The 28 bytes are 16 of header, up to and including the event's opcode, and 12 of these fields.
+
+**Not proven:** the name is ACE's. The captures never have a failed edit, so they don't show what servers sent for one. The retail client's `UIQueueManager.cpp` has no case for this event; it goes from `case 0xB4u:` straight to `case 0xB6u:`.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+CREATE TEMP TABLE pages AS
+  SELECT filename, ts, size, opcode = '0xF7B0'::UINTEGER AS answer,
+    CASE WHEN answer THEN hex(data[17:24]) ELSE hex(data[13:20]) END AS book_and_page,
+    hex(data[25:28]) AS success
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated
+    AND ((opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = 'B5000000')
+      OR (opcode = '0xF7B1'::UINTEGER AND hex(data[9:12]) = 'AB000000'));
+SELECT count(*) AS answers, count(DISTINCT filename) AS captures, min(size), max(size),
+  count(*) FILTER (success = '01000000') AS success,
+  (SELECT count(*) FROM pages WHERE NOT answer) AS edits,
+  count(*) FILTER (EXISTS (SELECT 1 FROM pages e WHERE NOT e.answer AND e.filename = p.filename
+    AND e.book_and_page = p.book_and_page AND e.ts BETWEEN p.ts - INTERVAL 30 SECOND AND p.ts)) AS after_that_edit
+FROM pages p WHERE answer;
+```
+
+</details>
+
 ## 2026-12-25: Add `Graze` and `Magic` to `StanceMode`
 
 - **Upstream:** Not submitted
