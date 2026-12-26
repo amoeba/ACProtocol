@@ -2173,12 +2173,15 @@
 			<value value="0x10C" name="VividTargetIndicator" />
 			<value value="0x10D" name="SelectSelf" />
 			<value value="0x10E" name="SkillHealSelf" />
-			<value value="0x10F" name="NextMonster" />
-			<value value="0x110" name="PreviousMonster" />
-			<value value="0x111" name="ClosestMonster" />
-			<value value="0x112" name="NextPlayer" />
-			<value value="0x113" name="PreviousPlayer" />
-			<value value="0x114" name="ClosestPlayer" />
+			<value value="0x10F" name="SkillHealOther" />
+			<value value="0x110" name="CombatEat" />
+			<value value="0x111" name="CombatDrink" />
+			<value value="0x112" name="NextMonster" />
+			<value value="0x113" name="PreviousMonster" />
+			<value value="0x114" name="ClosestMonster" />
+			<value value="0x115" name="NextPlayer" />
+			<value value="0x116" name="PreviousPlayer" />
+			<value value="0x117" name="ClosestPlayer" />
 			<value value="0x118" name="SnowAngelState" />
 			<value value="0x119" name="WarmHands" />
 			<value value="0x11A" name="CurtseyState" />
