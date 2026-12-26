@@ -24,7 +24,7 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 ## 2026-12-25: Use `CombatUse` for how items are used in combat
 
 - **Upstream:** Not submitted
-- **Change:** [`e3a9dcd`](https://github.com/amoeba/ACProtocol/commit/e3a9dcde0230d732817aa06606a6377e6f5c50a2), [#16](https://github.com/amoeba/ACProtocol/pull/16)
+- **Change:** [`e3a9dcd`](https://github.com/amoeba/ACProtocol/commit/e3a9dcde0230d732817aa06606a6377e6f5c50a2), [#17](https://github.com/amoeba/ACProtocol/pull/17)
 - **Before:** [`protocol.xml` L6139](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6139), [L6270](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6270)
 
 The field `CombatUse` in `PublicWeenieDesc` and `OldPublicWeenieDesc` had the type `WieldType`, which has no 3 or 5 and calls a shield `Clothing`. Ammunition and two-handed weapons couldn't be read by strict readers. The schema already had an enum called `CombatUse` with the right values, for the object property, so the fields now use that.
