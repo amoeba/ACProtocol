@@ -2313,6 +2313,7 @@
 			<value value="0x198" name="OffhandPunchSlowHigh" />
 			<value value="0x199" name="OffhandPunchSlowMed" />
 			<value value="0x19A" name="OffhandPunchSlowLow" />
+			<value value="0x19B" name="AI_TelegraphCast" text="An action that monsters play. ACE calls it WoahDuplicate2" />
 		</enum>
 		<enum name="StanceMode" parent="ushort" text="The stance for a character or monster.">
 			<!-- Added Invalid = 0 to match ACE's MotionStance.Invalid = 0x80000000 (high bit stripped on wire) and to handle emote packets that send value 0 -->
