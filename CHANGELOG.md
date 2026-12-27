@@ -22,6 +22,64 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Read the values of float properties in updates as `double`
+
+- **Upstream:** Not submitted
+- **Change:** [`5b0c09c`](https://github.com/amoeba/ACProtocol/commit/5b0c09c5e519ff3678272bc0d4a068c417fef3c2), [#33](https://github.com/amoeba/ACProtocol/pull/33)
+- **Before:** [`protocol.xml` L8036](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8036), [L8042](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8042)
+
+`Value` in `Qualities_PrivateUpdateFloat` (`0x02D3`) and `Qualities_UpdateFloat` (`0x02D4`) was a 4-byte `float`, but it's an 8-byte `double`. With the old type, a reader got a wrong value for everything but 0, and left the last 4 bytes. `FloatProperties` in the qualities of objects already had `double`.
+
+**Breaking for generated code:** `Value` changes from `float` to `double` in both messages.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Takes and writes a `double` in both | [`GameMessagePrivateUpdatePropertyFloat.cs` L8-L13](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameMessages/Messages/GameMessagePrivateUpdatePropertyFloat.cs#L8-L13), [`GameMessagePublicUpdatePropertyFloat.cs` L16-L22](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameMessages/Messages/GameMessagePublicUpdatePropertyFloat.cs#L16-L22) |
+| GDLE | Writes a `double` in both | [`WeenieObject.cpp` L1265](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/WeenieObject.cpp#L1265), [L1274](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/WeenieObject.cpp#L1274) |
+| Chorizite | **Disagrees:** has `float`, as the old schema that it's generated from | [`protocol.xml` L8082](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L8082), [L8088](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L8088) |
+| Pcaps | All 4,135 messages have exactly the size for a `double`, and are 4 bytes longer than with a `float` | Below |
+
+Chorizite only repeats the old schema, so it isn't a second source for `float`.
+
+| | `0x02D3` | `0x02D4` |
+|---|---|---|
+| Messages | 4,085, in 1,528 captures | 50, in 26 captures |
+| Size of every message | 17 = 4 + 1 + 4 + **8** | 21 = 4 + 1 + 4 + 4 + **8** |
+| Size with a `float` | 13 | 17 |
+| As a `double`, 0, or from 2<sup>-20</sup> to 2<sup>32</sup> without its sign | all | all |
+| Exactly 0 | 693 | 7 |
+
+An example, with property 138 (`0x8A`, `SlayerDamageBonus`) and the value 1.7. As a `float`, its first 4 bytes would be 0.0000000417:
+
+```
+D4020000 00 7B31F89D 8A000000 333333333333FB3F
+```
+
+As extra support, the retail client reads 8 bytes as a `double` too. For the private message, that's in `CM_Qualities::DispatchUI_PrivateUpdateFloat` ([2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L696487)). For the public one, it's in `CM_Qualities::DispatchUI_UpdateFloat` ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/GAME/game_cevents/CM_Qualities.c#L696)), as the 2015 code of that function didn't decompile cleanly.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+SET threads = 2;
+-- If it's a double, its last two bytes have the exponent. This ignores the sign.
+SELECT printf('0x%04X', opcode) AS message, size, count(*) AS messages,
+       count(DISTINCT filename) AS captures,
+       count(*) FILTER (
+         hex(data[size - 7:size]) = '0000000000000000'
+         OR ('0x' || hex(data[size:size]) || hex(data[size - 1:size - 1]))::UINTEGER // 16 % 2048
+            BETWEEN 1023 - 20 AND 1023 + 31
+       ) AS sensible_double,
+       count(*) FILTER (hex(data[size - 7:size]) = '0000000000000000') AS zero
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated
+  AND opcode IN ('0x02D3'::UINTEGER, '0x02D4'::UINTEGER)
+GROUP BY ALL ORDER BY 1, 2;
+```
+
+</details>
+
 ## 2026-12-26: Read the property before the object in `Qualities_UpdateString`
 
 - **Upstream:** Not submitted
