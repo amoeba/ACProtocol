@@ -22,6 +22,96 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Read the property before the object in `Qualities_UpdateString`
+
+- **Upstream:** Not submitted
+- **Change:** [`83420a0`](https://github.com/amoeba/ACProtocol/commit/83420a0dcc768137c2c92de1b92f63871408bc8d), [#32](https://github.com/amoeba/ACProtocol/pull/32)
+- **Before:** [`protocol.xml` L8052-L8053](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8052-L8053)
+
+`Qualities_UpdateString` (`0x02D6`) had `ObjectId` before `Key`, like the other updates of objects. But retail servers sent the property first here. Both are 4 bytes, so nothing else moves. With the old order, a reader takes the property for the object, and fails or gets a wrong property. The other updates of objects stay as they are.
+
+**Breaking for generated code:** `ObjectId` and `Key` change places. Their names and types stay the same.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes the sequence, the property, the object, then the aligned string | [`GameMessagePublicUpdatePropertyString.cs` L19-L23](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameMessages/Messages/GameMessagePublicUpdatePropertyString.cs#L19-L23) |
+| GDLE | **Disagrees:** writes the object first | [`WeenieObject.cpp` L1319-L1323](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/WeenieObject.cpp#L1319-L1323) |
+| Chorizite | **Disagrees:** has the object first, as the old schema that it's generated from | [`protocol.xml` L8098-L8099](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L8098-L8099) |
+| Pcaps | The property is first in all 6,396 messages | Below |
+
+GDLE is an emulator, so it only shows what its authors chose. The captures show what retail servers sent.
+
+| First number | `PropertyString` | Messages | The second number is an object in the same capture |
+|---|---|---|---|
+| 1 | `Name` | 5,968 | 5,961 |
+| 7 | `Inscription` | 1 | 1 |
+| 8 | `ScribeName` | 1 | 1 |
+| 14 | `Use` | 14 | 11 |
+| 16 | `LongDesc` | 47 | 46 |
+| 23 | `ScribeAccount` | 1 | 1 |
+| 25 | `CraftsmanName` | 44 | 41 |
+| 39 | `TinkerName` | 260 | 255 |
+| 40 | `ImbuerName` | 46 | 44 |
+| 52 | `GearPlatingName` | 14 | 11 |
+
+- The messages are in 662 captures, from all 9 servers. An "object in the same capture" is one that an `Item_CreateObject` (`0xF745`) named. The first number never is one.
+- The second number is at least `0x73B9C051` in every message, so it's never a `PropertyString`.
+- Both layouts use exactly all bytes of every message, as they only differ in the order. So the size doesn't tell them apart, only the values do.
+
+An example, with property 52 (`0x34`), object `0xD7ECCBEF` and "Core Helm Plating":
+
+```
+D6020000 00 34000000 EFCBECD7 000000 1100 436F72652048656C6D20506C6174696E67 00
+```
+
+Other updates of objects do have the object first. In the captures, the first number is at least `0x10000000` in all 620,868 `Qualities_UpdateInt`, 622,609 `Qualities_UpdateBool`, 50 `Qualities_UpdateFloat`, 20,055 `Qualities_UpdateDataId`, 875,858 `Qualities_UpdateInstanceId` and 359 `Qualities_UpdateSkillAC`. The others aren't in the captures.
+
+**Not proven:** what the retail client makes of this message. Going by decompiled code, it takes the first number for the object, in `UIQueueManager::HandleStringUpdateEvents` ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accui_misc/UIQueueManager.c#L404), [2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L393989)). But a test with the real client didn't confirm that: a new `Name` had no visible effect with either order, so it doesn't show which one the client reads. None of this changes what retail servers sent.
+
+<details>
+<summary>Queries</summary>
+
+```sql
+LOAD ac_pcap;
+SET threads = 2;
+CREATE TEMP TABLE m AS
+SELECT filename, opcode, size,
+       '0x' || hex(data[9:9]) || hex(data[8:8]) || hex(data[7:7]) || hex(data[6:6]) AS a,
+       '0x' || hex(data[13:13]) || hex(data[12:12]) || hex(data[11:11]) || hex(data[10:10]) AS b,
+       ('0x' || hex(data[18:18]) || hex(data[17:17]))::UINTEGER AS length
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0x02D6'::UINTEGER;
+-- Objects that the server had shown to the client in the same capture
+CREATE TEMP TABLE objects AS
+SELECT DISTINCT filename,
+       '0x' || hex(data[8:8]) || hex(data[7:7]) || hex(data[6:6]) || hex(data[5:5]) AS id
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF745'::UINTEGER
+  AND filename IN (SELECT filename FROM m);
+SELECT a::UINTEGER AS first, count(*) AS messages,
+       count(*) FILTER (size = (18 + length + 3) // 4 * 4) AS exact_size,
+       min(b) AS lowest_second, max(b) AS highest_second,
+       count(*) FILTER (EXISTS (FROM objects o WHERE o.filename = m.filename AND o.id = m.b)) AS second_is_object,
+       count(*) FILTER (EXISTS (FROM objects o WHERE o.filename = m.filename AND o.id = m.a)) AS first_is_object
+FROM m GROUP BY 1 ORDER BY 1;
+SELECT count(*) AS messages, count(DISTINCT filename) AS captures, count(DISTINCT split_part(filename, '/', -2)) AS servers FROM m;
+```
+
+The other updates of objects:
+
+```sql
+LOAD ac_pcap;
+SET threads = 2;
+SELECT printf('0x%04X', opcode) AS message, count(*) AS messages,
+       count(*) FILTER (('0x' || hex(data[9:9]))::UINTEGER >= 16) AS object_first
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode % 2 = 0
+  AND opcode BETWEEN '0x02CE'::UINTEGER AND '0x02EA'::UINTEGER
+GROUP BY opcode ORDER BY opcode;
+```
+
+</details>
+
 ## 2026-12-26: Allow stages of contracts that count progress
 
 - **Upstream:** Not submitted
