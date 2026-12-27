@@ -64,10 +64,11 @@ Leave out **Not proven** if there's nothing to put there. If names change, add *
 
 Evidence is a fact and a citation that the reader can check. Comments, issues and memory are only leads.
 
-**Every claim about source code needs a link to the lines, or a snippet if there's no link.** That includes claims about `protocol.xml`.
+**Every claim about source code needs a link to the lines, or a snippet if there's no link.** That includes claims about `protocol.xml`. The retail client has its own rule below.
 
 - **Link to a commit and line**, not a branch. Open the lines and check that they say what you claim. If you use a different commit from the one under **Sources**, say so in the entry.
-- **If you can't find a public link,** quote the few lines that prove the claim in a code block. Say which project, version, file and function they're from. The decompiled client is one example: it isn't public, so quote it, and only use it as extra support.
+- **If you can't find a public link,** quote the few lines that prove the claim in a code block. Say which project, version, file and function they're from. This doesn't apply to the retail client.
+- **Never quote decompiled code of the retail client.** Say in your own words what it does, and link to the commit, file and lines in [acclient-AI-RE](https://github.com/Mag-nus/acclient-AI-RE), with the function's name. Say which build it is: September 2013, or 2015, the last one. Prefer 2015, which players had when the captures were made. Only use the client as extra support. Some entries from before this rule still have quotes. The maintainer decided to leave those as they are for now.
 - **If a source doesn't have something,** link to where it would be, such as the list of opcodes it's missing from. If there's no such place, give the search command you ran.
 
 - **Fill in all four rows.** If a row can't apply, such as pcaps for a spelling fix, say why.
