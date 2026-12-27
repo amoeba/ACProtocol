@@ -22,6 +22,118 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Allow stages of contracts that count progress
+
+- **Upstream:** Not submitted
+- **Change:** [`be87730`](https://github.com/amoeba/ACProtocol/commit/be8773000e4c05eecac00c66e7525518650516c6), [#31](https://github.com/amoeba/ACProtocol/pull/31)
+- **Before:** [`protocol.xml` L6882](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6882), [L2562](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2562)
+
+`ContractStage` only has the values 1 to 3, but a stage of 4 or more is 4 + the progress, such as the number of kills. A reader that refuses unknown values couldn't read those. The field in `ContractTracker` is now a `uint`, and its text explains the values. The enum stays, for the names of 1 to 3.
+
+**Breaking for generated code:** the type of `ContractStage` in `ContractTracker` changes from `ContractStage` to `uint`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Has 1 to 3, and `ProgressCounter = 4`, to which it adds the progress. Writes a `uint` | [`ContractTracker.cs` L9-L15](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/ContractTracker.cs#L9-L15), [L129](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/ContractTracker.cs#L129), [L141](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/ContractTracker.cs#L141) |
+| GDLE | Doesn't send contracts. It only has the names of the action that abandons one and of some emotes | [`GameEnums.h` L4219](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L4219), [`ClientEvents.cpp` L2309](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L2309) |
+| Chorizite | **Disagrees:** has the enum with 1 to 3, as the old schema that it's generated from | [`protocol.xml` L2608-L2612](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L2608-L2612), [L6924](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6924) |
+| Pcaps | 47,230 of 207,991 trackers have a stage from 4 to 54 | Below |
+
+| Stage | Trackers in `Social_SendClientContractTracker` | In `Social_SendClientContractTrackerTable` |
+|---|---|---|
+| 1 | 97,348 | 15,901 |
+| 2 | 30,229 | 4,087 |
+| 3 | 10,922 | 2,274 |
+| 4 or more | 40,280 | 6,950 |
+
+The retail client shows the stage minus 4 in the contract's own progress text, for every stage from 4 up. That's in `gmContractsUI::FillProgressString` ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/GAME/game_ui_misc/gmContractsUI.c#L1191), [2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L209668)).
+
+The entry below has the query.
+
+## 2026-12-26: Read the times of contracts as `double`
+
+- **Upstream:** Not submitted
+- **Change:** [`cd9bfc2`](https://github.com/amoeba/ACProtocol/commit/cd9bfc29bbb34db4766889dbb7e4d3d3f94bffd1), [#31](https://github.com/amoeba/ACProtocol/pull/31)
+- **Before:** [`protocol.xml` L6883-L6884](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6883-L6884)
+
+`TimeWhenDone` and `TimeWhenRepeats` in `ContractTracker` were `long`, but they're `double`, in seconds. Both are 8 bytes, so nothing else moves, but every time other than 0 was read as a huge number. They're used in `Social_SendClientContractTracker` (`0x0315`) and `Social_SendClientContractTrackerTable` (`0x0314`).
+
+**Breaking for generated code:** the two fields change from `long` to `double`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Has and writes a `double` for both | [`ContractTracker.cs` L21-L22](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/ContractTracker.cs#L21-L22), [L142-L143](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/ContractTracker.cs#L142-L143) |
+| GDLE | Doesn't send contracts. It only has the names of the action that abandons one and of some emotes | [`GameEnums.h` L4219](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L4219), [`ClientEvents.cpp` L2309](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L2309) |
+| Chorizite | **Disagrees:** has `long`, as the old schema that it's generated from | [`protocol.xml` L6925-L6926](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L6925-L6926) |
+| Pcaps | As a `double`, every time other than 0 is a whole number of seconds, of at most a week | Below |
+
+Chorizite only repeats the old schema, so it isn't a second source for `long`.
+
+| | `0x0315` | `0x0314` |
+|---|---|---|
+| Messages | 178,779, in 1,457 captures | 2,164, in 1,449 captures |
+| Trackers | 178,779 | 29,212 |
+| `TimeWhenDone` isn't 0 | 27, from 11 to 2,400 | 0 |
+| `TimeWhenRepeats` isn't 0 | 4,737, from 51 to 597,600, all whole numbers | 661, from 458 to 592,232, all whole numbers |
+
+For example, `00000000DC791941` is 417,399 seconds as a `double`, and 4,690,914,472,682,848,256 as a `long`. `TimeWhenRepeats` is only used in stage 3, when the contract is done.
+
+**Size:** the old and new layouts have the same size, so that can't tell them apart.
+
+- All 2,164 tables use exactly all of their bytes.
+- All 178,779 single updates are 64 bytes. The header is 16 and the fields are 36, which leaves 12 bytes at the end that the schema doesn't have, before and after this change. They have 123,712 different values, partly leftover text, so they don't look like fields. ACE doesn't send them ([`GameEventSendClientContractTracker.cs` L9-L16](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventSendClientContractTracker.cs#L9-L16)), and the retail client doesn't read them (`CM_Social.c`, [2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/GAME/game_cevents/CM_Social.c#L220-L234)).
+
+The retail client packs both as a `double`, in `CContractTracker::Pack` ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accquest/CContractTracker.c#L63-L87), [2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L448901-L448925)).
+
+**Not proven:** only 27 trackers have a `TimeWhenDone`, so the captures don't show well what it means.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+
+-- little-endian numbers in a blob, counted from 1
+CREATE MACRO u32(d, i) AS
+  ('0x' || hex(d[i+3:i+3]) || hex(d[i+2:i+2]) || hex(d[i+1:i+1]) || hex(d[i:i]))::UBIGINT;
+CREATE MACRO f64(d, i) AS unhex(
+  hex(d[i+7:i+7]) || hex(d[i+6:i+6]) || hex(d[i+5:i+5]) || hex(d[i+4:i+4]) ||
+  hex(d[i+3:i+3]) || hex(d[i+2:i+2]) || hex(d[i+1:i+1]) || hex(d[i:i]))::BIT::DOUBLE;
+
+CREATE TEMP TABLE messages AS
+  SELECT filename, size, data, hex(data[13:14]) = '1403' AS is_table
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER
+    AND hex(data[13:16]) IN ('14030000', '15030000');
+
+-- a table has the number of trackers in 2 bytes, 2 bytes of buckets, and 32 bytes for each tracker with its key
+SELECT is_table, count(*) AS messages, count(DISTINCT filename) AS captures, min(size), max(size),
+  count(*) FILTER (is_table AND size = 20 + 32 * (u32(data, 17) & 65535)) AS exact_tables,
+  count(*) FILTER (NOT is_table AND u32(data, 45) <= 1 AND u32(data, 49) <= 1) AS updates_with_two_bools
+FROM messages GROUP BY is_table;
+
+-- a tracker is 28 bytes: version, contract, stage and two times
+CREATE TEMP TABLE trackers AS
+  SELECT is_table, u32(data, start) AS version, u32(data, start + 4) AS contract, u32(data, start + 8) AS stage,
+    f64(data, start + 12) AS done, f64(data, start + 20) AS repeats
+  FROM (
+    SELECT is_table, data, 17 AS start FROM messages WHERE NOT is_table
+    UNION ALL
+    SELECT is_table, data, unnest(range(0, (u32(data, 17) & 65535)::INT)) * 32 + 25 AS start FROM messages WHERE is_table);
+
+SELECT is_table, count(*) AS trackers, count(*) FILTER (done = 0) AS done_0, count(*) FILTER (repeats = 0) AS repeats_0,
+  min(done) FILTER (done <> 0) AS done_from, max(done) AS done_to,
+  min(repeats) FILTER (repeats <> 0) AS repeats_from, max(repeats) AS repeats_to,
+  count(*) FILTER (repeats <> 0 AND repeats = round(repeats)) AS whole_repeats
+FROM trackers GROUP BY is_table;
+
+SELECT is_table, least(stage, 4) AS stage_up_to_4, count(*) AS trackers, max(stage) AS highest,
+  count(*) FILTER (repeats <> 0) AS with_repeats, count(*) FILTER (done <> 0) AS with_done
+FROM trackers GROUP BY ALL ORDER BY ALL;
+```
+
+</details>
+
 ## 2026-12-26: Make `House_UpdateRestrictions` a message of its own
 
 - **Upstream:** Not submitted
