@@ -92,6 +92,7 @@
 			<value value="0x01DE" name="Qualities_RemovePositionEvent" />
 			<value value="0x01E0" name="Communication_HearEmote" />
 			<value value="0x01E2" name="Communication_HearSoulEmote" />
+			<value value="0x0248" name="House_UpdateRestrictions" />
 			<value value="0x02B8" name="Qualities_PrivateRemoveInt64Event" />
 			<value value="0x02B9" name="Qualities_RemoveInt64Event" />
 			<value value="0x02BB" name="Communication_HearSpeech" />
@@ -227,7 +228,6 @@
 			<value value="0x0226" name="House_HouseStatus" />
 			<value value="0x0227" name="House_UpdateRentTime" />
 			<value value="0x0228" name="House_UpdateRentPayment" />
-			<value value="0x0248" name="House_UpdateRestrictions" />
 			<value value="0x0257" name="House_UpdateHAR" />
 			<value value="0x0259" name="House_HouseTransaction" />
 			<value value="0x0264" name="Item_QueryItemManaResponse" />
@@ -5146,6 +5146,10 @@
 			<value name="SummoningLowering" value="697" />
 			<value name="ExtraSummoningSkillRaising" value="698" />
 			<value name="SetSummoningRaising" value="699" />
+			<value name="HoneyedLifeMead" value="700" />
+			<value name="HoneyedManaMead" value="701" />
+			<value name="HoneyedVigorMead" value="702" />
+			<value name="TwistingWounds" value="703" />
 			<value name="ParagonEnduranceRaising" value="704" />
 			<value name="ParagonManaRaising" value="705" />
 			<value name="ParagonStaminaRaising" value="706" />
@@ -5176,6 +5180,7 @@
 			<value name="GauntletVitalityRaising" value="731" />
 			<value name="GauntletCriticalDamageRatingRaising" value="732" />
 			<value name="GauntletCriticalDamageReductionRatingRaising" value="733" />
+			<value name="Cooldown" value="0x8000" text="Used for the time before an item can be used again, not for a spell" />
 		</enum>
 		<enum name="HeritageGroup" parent="byte" text="Heritage of a player">
 			<value value="0x00" name="Invalid" />
@@ -5648,8 +5653,8 @@
 		</type>
 		<type name="Enchantment" text="The Enchantment structure describes an active enchantment.">
 			<field type="LayeredSpellId" name="Id" text="the spell Id of the enchantment" />
-			<field type="ushort" name="HasEquipmentSet" text="Value greater or equal to 1 means we read EquipmentSet" />
 			<field type="SpellCategory" name="SpellCategory" text="the family of related spells this enchantment belongs to" />
+			<field type="ushort" name="HasEquipmentSet" text="Value greater or equal to 1 means we read EquipmentSet" />
 			<field type="uint" name="PowerLevel" text="the difficulty of the spell" />
 			<field type="double" name="StartTime" text="the amount of time this enchantment has been active" />
 			<field type="double" name="Duration" text="the duration of the spell" />
@@ -7690,11 +7695,6 @@
 		<type name="House_UpdateRentPayment" queue="UIQueue" text="Update Rent Payment" type="0x0228" lastUpdater="zegeger" lastUpdate="20170913">
 			<field type="PackableList" genericType="HousePayment" name="Rent" />
 		</type>
-		<type name="House_UpdateRestrictions" queue="UIQueue" text="Update Restrictions" type="0x0248" lastUpdater="zegeger" lastUpdate="20170913">
-			<field type="byte" name="Sequence" text="Sequence value for restrictions list for this house" />
-			<field type="ObjectId" name="SenderId" text="Object having restrictions updated" />
-			<field type="RestrictionDB" name="Restrictions" text="Restrictions database" />
-		</type>
 		<type name="House_UpdateHAR" queue="UIQueue" text="House Guest List" type="0x0257" lastUpdater="zegeger" lastUpdate="20170913">
 			<field type="HAR" name="GuestList" text="Set of house access records" />
 		</type>
@@ -8013,6 +8013,11 @@
 				<field type="byte" name="Sequence" />
 				<field type="ObjectId" name="ObjectId" text="Id of object being updated" />
 				<field type="PropertyPosition" name="Type" />
+			</type>
+			<type name="House_UpdateRestrictions" queue="UIQueue" text="Update Restrictions" type="0x0248" lastUpdater="zegeger" lastUpdate="20170913">
+				<field type="byte" name="Sequence" text="Sequence value for restrictions list for this house" />
+				<field type="ObjectId" name="SenderId" text="Object having restrictions updated" />
+				<field type="RestrictionDB" name="Restrictions" text="Restrictions database" />
 			</type>
 			<type name="Qualities_PrivateRemoveInt64Event" queue="UIQueue" text="Remove an int64 property from the character" type="0x02B8" lastUpdater="zegeger" lastUpdate="20170913">
 				<field type="byte" name="Sequence" />

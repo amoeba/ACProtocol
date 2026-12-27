@@ -22,6 +22,161 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Make `House_UpdateRestrictions` a message of its own
+
+- **Upstream:** Not submitted
+- **Change:** [`9de429e`](https://github.com/amoeba/ACProtocol/commit/9de429efd44c1273d24afcf726b448fedd414759), [#30](https://github.com/amoeba/ACProtocol/pull/30)
+- **Before:** [`protocol.xml` L233](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L233), [L7664-L7668](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7664-L7668). It goes between [L100 and L101](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L100-L101), and before [L7991](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7991)
+
+Retail servers sent `0x0248`, which says who may enter a house, as a message of its own. The schema had it as an event inside `Ordered_GameEvent` (`0xF7B0`), so a reader that follows the schema didn't know the message. It's now in `S2CMessage` and the server's messages, and no longer in `GameEvent` and the game events. The fields are the same.
+
+**Breaking for generated code:** `House_UpdateRestrictions` moves from the game events to the server's messages. Its name and fields stay the same.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Disagrees:** sends it as an event, with the same fields | [`GameEventType.cs` L67](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/GameEventType.cs#L67), [`GameEventHouseUpdateRestrictions.cs` L7-L17](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventHouseUpdateRestrictions.cs#L7-L17) |
+| GDLE | Doesn't send it. `grep -rnE "0x0?248\b" Source` only finds the offset of a field | [`Transition.h` L156](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Transition.h#L156) |
+| Chorizite | **Disagrees:** has it as an event, with the same fields, as the old schema that it's generated from | [`protocol.xml` L238](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L238), [L7706-L7710](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7706-L7710) |
+| Pcaps | All 122 are messages of their own, in 55 captures. None is an event. Each has exactly the bytes of these fields | Below |
+
+The maintainer of this fork decided to follow the captures, as they show what retail servers sent.
+
+| Sent as | Messages | Captures | Exactly the bytes of the fields | Size | Players in the list |
+|---|---|---|---|---|---|
+| Message `0x0248` | 122 | 55 | 122 | 25 to 353 bytes | 0 to 41 |
+| Event `0x0248` in `0xF7B0` | 0 | 0 | | | |
+
+The size is 25 bytes, of which 4 are the opcode, and 8 for each player in the list.
+
+The retail client handles it in `UIQueueManager::ProcessNetBlobData` ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accui_misc/UIQueueManager.c#L998-L1000), [2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L394596-L394598)). That function handles events and messages of their own in the same way, so it doesn't show which one servers send.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+
+CREATE TEMP TABLE r AS
+  SELECT filename, size, opcode = '0xF7B0'::UINTEGER AS event, data,
+    ('0x' || hex(data[23:23]) || hex(data[22:22]))::INT AS guests
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated
+    AND (opcode = '0x0248'::UINTEGER OR (opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = '48020000'));
+
+-- 25 bytes, and 8 for each player in the list
+SELECT event, count(*) AS messages, count(DISTINCT filename) AS captures,
+  count(*) FILTER (size = 25 + 8 * guests) AS exact, min(size), max(size), min(guests), max(guests),
+  count(*) FILTER (hex(data[10:13]) = '02000010') AS version
+FROM r GROUP BY event;
+```
+
+</details>
+
+## 2026-12-26: Add five categories to `SpellCategory`
+
+- **Upstream:** Not submitted
+- **Change:** [`ce0c3cf`](https://github.com/amoeba/ACProtocol/commit/ce0c3cf8590a96f9f1c8d333726142eb6a38f99d), [#30](https://github.com/amoeba/ACProtocol/pull/30)
+- **Before:** [`protocol.xml` L5135-L5136](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5135-L5136), [L5165-L5166](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5165-L5166), which the new values go between
+
+Retail servers sent categories that `SpellCategory` didn't have. That didn't show while the category of an `Enchantment` was read from the wrong place, as the entry below explains. With the right place, a reader that refuses unknown values couldn't read these 10,114 updates.
+
+| Value | New name | Updates | Captures | What it is |
+|---|---|---|---|---|
+| 700 | `HoneyedLifeMead` | 33 | 18 | The category of spell 6170, "Honeyed Life Mead" |
+| 701 | `HoneyedManaMead` | 3 | 3 | The category of spell 6171, "Honeyed Mana Mead" |
+| 702 | `HoneyedVigorMead` | 3 | 3 | The category of spell 6172, "Honeyed Vigor Mead" |
+| 703 | `TwistingWounds` | 0 | 0 | The category of spell 6174, "Twisting Wounds" |
+| `0x8000` | `Cooldown` | 10,075 | 954 | The time before an item can be used again |
+
+**The names of 700 to 703 are this fork's own.** No source has names for them. Each is the category of only one spell in the client's data file, so it's named after that spell, like `LifeGiverMhoire` ([L5129](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5129)). With these, `SpellCategory` has every category in that file.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Doesn't have 700 to 703. It sends `0x8000` for cooldowns and calls it `SpellCategory_Cooldown`, but it isn't in its enum | [`SpellCategory.cs` L703-L704](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/SpellCategory.cs#L703-L704), [L733-L735](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/SpellCategory.cs#L733-L735), [`EnchantmentManager.cs` L294](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/Managers/EnchantmentManager.cs#L294), [L1181](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/WorldObjects/Managers/EnchantmentManager.cs#L1181) |
+| GDLE | Sends `0x8000` for cooldowns too. No names for 700 to 703 found | [`Qualities.cpp` L6666-L6667](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Qualities.cpp#L6666-6667) |
+| Chorizite | Doesn't have any of the five, as the old schema that it's generated from | [`protocol.xml` L5181-L5182](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5181-L5182), [L5211-L5212](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5211-L5212) |
+| Pcaps | Servers sent all but 703 | Above |
+
+The spells are from the spell table (`0x0E00000E`) in the `client_portal.dat` with the SHA-256 `dc6e500ba22e6b186db7171e3f3345238b6444c85d798adc85e550973b8d12e4`.
+
+**Not proven:** 703 isn't in the captures. It rests on the data file alone.
+
+In the query's output, the bytes of each number are the other way round: `BC02` is 700, and `0080` is `0x8000`.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+
+SELECT hex(data[21:22]) AS category, hex(data[17:18]) AS spell, count(*) AS updates, count(DISTINCT filename) AS captures
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER
+  AND hex(data[13:16]) = 'C2020000'
+  AND hex(data[21:22]) IN ('0080', 'BC02', 'BD02', 'BE02', 'BF02')
+GROUP BY ROLLUP (category, spell) ORDER BY category, spell;
+```
+
+</details>
+
+## 2026-12-26: Read the category of an `Enchantment` before its equipment set
+
+- **Upstream:** Not submitted
+- **Change:** [`2951b83`](https://github.com/amoeba/ACProtocol/commit/2951b83dd2e8d049c53876b47b6bd551f84d8c06), [#30](https://github.com/amoeba/ACProtocol/pull/30)
+- **Before:** [`protocol.xml` L5636-L5637](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5636-L5637)
+
+`Enchantment` had `HasEquipmentSet` and `SpellCategory` the wrong way round. Both are 2 bytes, so the size was right, but the category was always read as 1, and the real category as `HasEquipmentSet`. The equipment set was still read, since retail servers always sent both. This affects `Magic_UpdateEnchantment`, `Magic_UpdateMultipleEnchantments` and the enchantments in `Login_PlayerDescription`.
+
+**Breaking for generated code:** the two fields change places. Their names and types stay the same.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Writes the category first, then whether there's a set | [`Enchantment.cs` L155-L156](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/Enchantment.cs#L155-L156) |
+| GDLE | The same, as one number: the category is the lower half, and 1 the upper half | [Written](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Qualities.cpp#L1983), [read](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Qualities.cpp#L1999-2011) |
+| Chorizite | **Disagrees:** has the order of the old schema that it's generated from | [`protocol.xml` L5678-L5679](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5678-L5679) |
+| Pcaps | In all 273,387 updates, the second number is 1, and the first only depends on the spell, as a category does | Below |
+
+Chorizite only repeats the old schema, so it isn't a second source for that order.
+
+| `Magic_UpdateEnchantment` | |
+|---|---|
+| Updates | 273,387, in 2,036 captures |
+| Second number is 1 | 273,387 |
+| Different first numbers | 341 |
+| Different spells | 1,749, each always with the same first number |
+| With an equipment set | 11,492, from 55 sets |
+| Size | 80 bytes, all of them |
+
+The 80 bytes are 16 of header, 60 of the fields up to `StatMod`, and 4 of `EquipmentSet`. So the set is there in all of them, also when it's 0, as the second number says.
+
+The retail client reads them in this order too. `Enchantment::UnPack` takes the category from the lower half, and reads the set if the upper half is 1 or more ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/acqualities/Enchantment.c#L294-L327), [2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L500226-L500260)).
+
+**Not proven:** no update leaves out the set, so the captures don't show what that looks like. That rests on ACE, GDLE and the client.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+
+-- each field starts after the 16 bytes of header and the 4 of the spell and its layer
+CREATE TEMP TABLE updates AS
+  SELECT filename, size, hex(data[17:18]) AS spell, hex(data[21:22]) AS first, hex(data[23:24]) AS second,
+    hex(data[77:80]) AS equipment_set
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER
+    AND hex(data[13:16]) = 'C2020000';
+
+SELECT count(*) AS updates, count(DISTINCT filename) AS captures, min(size), max(size),
+  count(*) FILTER (second = '0100') AS second_is_1, count(DISTINCT first) AS different_first,
+  count(DISTINCT spell) AS spells, count(DISTINCT (spell, first)) AS spells_and_first,
+  count(*) FILTER (equipment_set <> '00000000') AS with_set,
+  count(DISTINCT equipment_set) FILTER (equipment_set <> '00000000') AS sets
+FROM updates;
+```
+
+</details>
+
 ## 2026-12-26: Make `Character_ServerSaysAttemptFailed` an ordered event
 
 - **Upstream:** Not submitted
