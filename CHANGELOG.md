@@ -22,6 +22,105 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-26: Make `Character_ServerSaysAttemptFailed` an ordered event
+
+- **Upstream:** Not submitted
+- **Change:** [`6042899`](https://github.com/amoeba/ACProtocol/commit/6042899e09399fd8283d27ca00c659a3a83449d6), [#29](https://github.com/amoeba/ACProtocol/pull/29)
+- **Before:** [`protocol.xml` L82](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L82), [L7913-L7916](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7913-L7916). It goes between [L186 and L187](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L186-L187), and before [L7442](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7442)
+
+Servers send `0x00A0` as an event inside `Ordered_GameEvent` (`0xF7B0`), but the schema had it as a message of its own. A reader that follows the schema didn't know the event. It's now in `GameEvent` and the game events, and no longer in `S2CMessage` and the messages. The fields are the same.
+
+Their texts said that it's about giving items. It's for other things too, such as moving, wielding or dropping them, so the texts now say that.
+
+**Breaking for generated code:** `Character_ServerSaysAttemptFailed` moves from the server's messages to the game events. Its name and fields stay the same.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Sends it as an event, called `InventoryServerSaveFailed`: the item's ID and a `uint` reason | [`GameEventType.cs` L18](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/GameEventType.cs#L18), [`GameEventInventoryServerSaveFailed.cs` L7-L15](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventInventoryServerSaveFailed.cs#L7-L15) |
+| GDLE | Sends it as an event too, with the item's ID and an `int` reason. `PRIVATE_MSG, TRUE` makes it one | [`Player.cpp` L1281-L1288](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/Player.cpp#L1281-1288), [`PacketController.cpp` L1002-L1011](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PacketController.cpp#L1002-1011) |
+| Chorizite | **Disagrees:** has it as a message of its own, with the same fields, as the old schema that it's generated from | [`protocol.xml` L87](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L87), [L7959-L7962](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7959-L7962) |
+| Pcaps | All 34,422 are events, in 1,263 captures. None is a message of its own. Each has exactly the 8 bytes of these fields | Below |
+
+Chorizite only repeats the old schema, so it isn't a second source for a separate message. The maintainer of this fork decided to follow the other three.
+
+| Sent as | Messages | Captures | Size |
+|---|---|---|---|
+| Event `0x00A0` in `0xF7B0` | 34,422 | 1,263 | 24 bytes, all of them |
+| Message `0x00A0` | 0 | 0 | |
+
+The 24 bytes are 16 of header, up to and including the event's opcode, and 8 of these fields.
+
+The retail client reads the same two fields, in `UIQueueManager::ProcessNetBlobData` ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accui_misc/UIQueueManager.c#L1359-L1375), [2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L394916-L394941)). It uses the same code for events and for messages of their own, so it doesn't show which one servers send.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+
+SELECT opcode = '0xF7B0'::UINTEGER AS event, count(*) AS messages,
+  count(DISTINCT filename) AS captures, min(size), max(size)
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated
+  AND ((opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = 'A0000000')
+    OR opcode = '0x00A0'::UINTEGER)
+GROUP BY event;
+```
+
+</details>
+
+## 2026-12-26: Add four reasons to `WeenieError` that servers send when an attempt fails
+
+- **Upstream:** Not submitted
+- **Change:** [`096a6e0`](https://github.com/amoeba/ACProtocol/commit/096a6e03d8f83b7674b3ad226183f3e4c3266582), [#29](https://github.com/amoeba/ACProtocol/pull/29)
+- **Before:** [`protocol.xml` L663-L664](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L663-L664), [L675-L676](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L675-L676), [L715-L716](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L715-L716), [L895-L896](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L895-L896), which the new values go between
+
+`Character_ServerSaysAttemptFailed` (`0x00A0`) has a `WeenieError`, but retail servers also send four reasons in it that were only in `WeenieErrorWithString`. They were in 3,718 of the 34,422 events, which a reader that refuses unknown values couldn't read. `WeenieError` now has them too, with the names from `WeenieErrorWithString`.
+
+| Value | Name | Events | Captures | With the same reason in `Communication_WeenieErrorWithString` within a second |
+|---|---|---|---|---|
+| `0x001E` | `IsTooBusyToAcceptGifts` | 512 | 74 | 512 |
+| `0x002B` | `CannotCarryAnymore` | 240 | 33 | 240 |
+| `0x03EF` | `IsNotAcceptingGiftsRightNow` | 31 | 23 | 11 |
+| `0x04CE` | `AiRefuseItemDuringEmote` | 2,935 | 23 | 2,935 |
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | **Disagrees:** doesn't have them in `WeenieError`, only in `WeenieErrorWithString`. It doesn't send them in this event | [`WeenieError.cs` L60-L62](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/WeenieError.cs#L60-L62), [L104-L106](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/WeenieError.cs#L104-L106), [L203-L205](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/WeenieError.cs#L203-L205), [L836-L841](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/WeenieError.cs#L836-L841), [`WeenieErrorWithString.cs` L19](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/WeenieErrorWithString.cs#L19), [L24](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/WeenieErrorWithString.cs#L24), [L64](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/WeenieErrorWithString.cs#L64), [L134](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/WeenieErrorWithString.cs#L134) |
+| GDLE | Has one list for both kinds, with all four. The values aren't written out, but follow from their place in the list. It sends `0x03EF` in this event | [`GameEnums.h` L875](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L875), [L888](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L888), [L936](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L936), [L1129](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L1129), [`Monster.cpp` L1595](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/Monster.cpp#L1595) |
+| Chorizite | **Disagrees:** only has them in `WeenieErrorWithString`, as the old schema that it's generated from | [`protocol.xml` L710-L711](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L710-L711), [L722-L723](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L722-L723), [L762-L763](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L762-L763), [L942-L943](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L942-L943), [`WeenieErrorWithString`](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L566-L590) |
+| Pcaps | Retail servers send all four in this event | Above |
+
+ACE and Chorizite don't say what else these values would be in this event. The captures show that servers send them in it, and mostly with the same number in the message that has the text. So the meaning is the same in both.
+
+The other 29 reasons in the captures were already in `WeenieError`.
+
+The retail client knows them in this event as well: it leaves out the general error text for these four, `0x043E`, `0x046A` and `0x04CF`, in `UIQueueManager::ProcessNetBlobData` ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient-src/src/AC/accui_misc/UIQueueManager.c#L1369), [2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L394926-L394935)).
+
+**Not proven:** for 20 of the 31 events with `0x03EF`, no text message came within a second. Its name rests on the other 11 and on GDLE. `0x04CF`, `CannotAcceptStackedItems`, may belong here too, but no capture has it in this event, so it isn't added.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+
+CREATE TEMP TABLE events AS
+  SELECT filename, ts, hex(data[13:16]) AS event, hex(data[17:20]) AS first, hex(data[21:24]) AS second
+  FROM read_ac_messages('*/*.pcap.zst')
+  WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER
+    AND hex(data[13:16]) IN ('A0000000', '8B020000');
+
+-- the reason is the second field of 0x00A0, and the first of Communication_WeenieErrorWithString
+SELECT failed.second AS reason, count(*) AS events, count(DISTINCT filename) AS captures,
+  count(*) FILTER (EXISTS (SELECT 1 FROM events AS text
+    WHERE text.event = '8B020000' AND text.filename = failed.filename AND text.first = failed.second
+      AND text.ts BETWEEN failed.ts - INTERVAL 1 SECOND AND failed.ts + INTERVAL 1 SECOND)) AS with_text
+FROM events AS failed WHERE event = 'A0000000' GROUP BY reason ORDER BY reason;
+```
+
+</details>
+
 ## 2026-12-26: Read the item types of dwelling hooks as 4 bytes
 
 - **Upstream:** Not submitted
