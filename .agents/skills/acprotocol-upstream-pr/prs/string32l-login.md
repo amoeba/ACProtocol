@@ -32,6 +32,8 @@ string            0700 74657374696e67 000000
 | GDLE | Reads the password as a 4-byte length, a packed length and the characters. It doesn't support tickets | [`Network.cpp` L844-L850](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/Network.cpp#L844-850) |
 | Chorizite | Has the same bug in its `protocol.xml`, but its handwritten `LoginRequestHeader` reads both with `ReadString32L` | [`protocol.xml` L5455-L5462](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5455-L5462), [`LoginRequestHeader.cs` L45-L52](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Packets/LoginRequestHeader.cs#L45-L52) |
 
+ACE's reader differs in one case. It only expects the 2-byte packed length from 255 characters up, not from 128, so it would read a string of 128 to 254 characters with an extra one at the start. The description of `String32L` here has the client's rule ([2015 `SB_As32Bit_Compressed::Serialize`](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L60787-L60818)).
+
 ## What I'm not sure about
 
 No retail capture has a password login, so the password rests on the client's code, ACE and GDLE.
