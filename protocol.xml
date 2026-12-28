@@ -8518,6 +8518,12 @@
 				<mask value="PacketHeaderFlags.ServerSwitch">
 					<field type="ServerSwitchHeader" name="ServerSwitch" text="Optional header data when PacketHeaderFlags includes ServerSwitch" />
 				</mask>
+				<mask value="PacketHeaderFlags.LogonServerAddr">
+					<field type="SocketAddress" name="LogonServerAddr" text="Optional header data when PacketHeaderFlags includes LogonServerAddr" />
+				</mask>
+				<mask value="PacketHeaderFlags.Referral">
+					<field type="ReferralHeader" name="Referral" text="Optional header data when PacketHeaderFlags includes Referral" />
+				</mask>
 				<mask value="PacketHeaderFlags.RequestRetransmit">
 					<field type="PackableList" genericType="uint" name="RetransmitSequences" text="Sequences of the packets that the server is missing and asks the client to send again. The client reads at most 114. Only valid if packet header has RequestRetransmit flag" />
 				</mask>
@@ -8526,12 +8532,6 @@
 				</mask>
 				<mask value="PacketHeaderFlags.AckSequence">
 					<field type="uint" name="AckSequence" text="Only valid if packet header has AckSequence flag" />
-				</mask>
-				<mask value="PacketHeaderFlags.LogonServerAddr">
-					<field type="SocketAddress" name="LogonServerAddr" text="Optional header data when PacketHeaderFlags includes LogonServerAddr" />
-				</mask>
-				<mask value="PacketHeaderFlags.Referral">
-					<field type="ReferralHeader" name="Referral" text="Optional header data when PacketHeaderFlags includes Referral" />
 				</mask>
 				<mask value="PacketHeaderFlags.ConnectRequest">
 					<field type="ConnectRequestHeader" name="ConnectRequest" text="Optional header data when PacketHeaderFlags includes ConnectRequest" />

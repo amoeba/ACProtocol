@@ -22,13 +22,76 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-28: Read `LogonServerAddr` and `Referral` in the order of their flags
+
+- **Upstream:** Not ready. No capture shows this order, only the client's code
+- **Change:** [`3d69811`](https://github.com/amoeba/ACProtocol/commit/3d69811d5cf8b1b886e0b7153aa78d458aa12baf), [#37](https://github.com/amoeba/ACProtocol/pull/37)
+- **Before:** [`protocol.xml` L8484-L8492](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8484-L8492)
+
+`LogonServerAddr` (`0x200`) and `Referral` (`0x800`) were read after `AckSequence` (`0x4000`), and since [#36](https://github.com/amoeba/ACProtocol/pull/36) also after both lists (`0x1000` and `0x2000`). Now they come before them, so all optional headers of `S2CPacket` are in the order of their flags. This only matters for a packet that has one of the two together with one of the other three.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Doesn't say. It has the flags, but doesn't read either header. It has a packet with only a `Referral`, but nothing sends it. The headers that it does read are in the order of their flags | [`PacketHeaderFlags.cs` L13-L15](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/PacketHeaderFlags.cs#L13-L15), [`PacketHeaderOptional.cs` L46-L123](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/PacketHeaderOptional.cs#L46-L123), [`PacketOutboundReferral.cs` L5-L30](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Packets/PacketOutboundReferral.cs#L5-L30) |
+| GDLE | Doesn't say. It doesn't have `0x200`, and `0x800` is commented out | [`NetworkDefs.h` L47-L74](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/NetworkDefs.h#L47-L74) |
+| Chorizite | **Disagrees:** has the old order, as the old schema that it's generated from | [`protocol.xml` L8534-L8546](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L8534-L8546) |
+| Pcaps | Don't say. No packet has one of the two together with another optional header | Below |
+
+Chorizite's order is no evidence of its own, as it's a copy of the same schema.
+
+What the order is based on is the retail client of 2015. `COptionalHeaderFactory::RegisterOptionalHeaderType` keeps the readers of all optional headers sorted by flag, lowest first ([L466128-L466153](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466128-L466153)). `AddOptionalHeadersToPacket` goes through them in that order, and each one reads from where the last one stopped ([L466174-L466203](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466174-L466203)). The two are registered there with their flags like all others ([L793644-L793660](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L793644-L793660)).
+
+In the captures, 27,539 packets from servers have `Referral`. None has another optional header, and all have exactly the 32 bytes of `ReferralHeader`. So they're read as before. No packet has `LogonServerAddr`.
+
+**Not proven:** that a retail server ever sent such a combination.
+
+<details>
+<summary>Script</summary>
+
+```python
+# python3 s2c_order.py */*.pcap.zst, from the folder that holds the server folders
+import collections, struct, subprocess, sys
+
+def server_packets(path):
+    data = subprocess.run(['zstd', '-dc', path], stdout=subprocess.PIPE).stdout
+    if data[:4] not in (b'\xd4\xc3\xb2\xa1', b'\x4d\x3c\xb2\xa1'):
+        return
+    unit = 1e6 if data[:4] == b'\xd4\xc3\xb2\xa1' else 1e9
+    at = 24
+    while at + 16 <= len(data):
+        seconds, part, length, _ = struct.unpack_from('<4I', data, at)
+        frame = data[at + 16:at + 16 + length]
+        at += 16 + length
+        if len(frame) < 62 or frame[12:14] != b'\x08\x00' or frame[23] != 17:
+            continue
+        udp = 14 + (frame[14] & 15) * 4
+        source, target, size = struct.unpack_from('>3H', frame, udp)
+        packet = frame[udp + 8:udp + size]
+        if 9000 <= source <= 9020 and not 9000 <= target <= 9020 and len(packet) >= 20:
+            if struct.unpack_from('<H', packet, 16)[0] == len(packet) - 20:
+                yield seconds + part / unit, packet
+
+total, exact = collections.Counter(), collections.Counter()
+for path in sys.argv[1:]:
+    for when, packet in server_packets(path):
+        flags = struct.unpack_from('<I', packet, 4)[0] & ~3  # not sent again, encrypted
+        if flags & 0xA00:  # LogonServerAddr, Referral
+            total[flags] += 1
+            exact[flags] += flags == 0x800 and len(packet) == 20 + 32
+print({hex(flags): (n, exact[flags]) for flags, n in sorted(total.items())})
+```
+
+</details>
+
+---
+
 ## 2026-12-28: Add five optional headers to `S2CPacket`
 
 - **Upstream:** Not submitted
 - **Change:** [`22b8eed`](https://github.com/amoeba/ACProtocol/commit/22b8eedb0c2d7a97a16143d2930de355f6684f75), [#36](https://github.com/amoeba/ACProtocol/pull/36)
 - **Before:** [`protocol.xml` L8483-L8508](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8483-L8508)
 
-`S2CPacket` had no fields for five headers that retail servers sent: `ServerSwitch`, `RequestRetransmit`, `RejectRetransmit`, `TimeSync` and `Flow`. Their bytes were read as whatever came next, such as fragments. Now they're there, in the order of their flags. The types are the ones that `C2SPacket` has, except for the time, which is a `double` in seconds.
+`S2CPacket` had no fields for five headers that retail servers sent: `ServerSwitch`, `RequestRetransmit`, `RejectRetransmit`, `TimeSync` and `Flow`. Their bytes were read as whatever came next, such as fragments. Now they're there, in the order of their flags, except that `LogonServerAddr` and `Referral` still came after the two lists. A later entry, "Read `LogonServerAddr` and `Referral` in the order of their flags", fixes that. No capture has them together. The types are the ones that `C2SPacket` has, except for the time, which is a `double` in seconds.
 
 **Breaking for generated code:** `S2CPacket` has the new fields `ServerSwitch`, `RetransmitSequences`, `RejectSequences`, `Time` and `Flow`.
 
