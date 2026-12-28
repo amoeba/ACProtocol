@@ -2,7 +2,7 @@
 
 The difference between `overrides` and upstream's `main` (`3b3b70e`), split into 50 changes, in the order of our commits. On 2026-12-27, 48 of them were submitted in 43 pull requests, and 2 were held back. Each patch is against upstream.
 
-On 2026-12-28, 42 pull requests were merged: all except [#11](https://github.com/ACClientLib/ACProtocol/pull/11) and [#27](https://github.com/ACClientLib/ACProtocol/pull/27), which are still open.
+On 2026-12-28, all of them were merged, along with [#49](https://github.com/ACClientLib/ACProtocol/pull/49), and released as [`20261228`](https://github.com/ACClientLib/ACProtocol/releases/tag/20261228).
 
 **Check that they fit together:** merging all 43 branches (`fix/<name>`) into upstream's `main` gives our `protocol.xml`, apart from the two held-back changes, comments, some descriptions, and the different fix in vendor-amount-sign. The only conflict is between contract-times-double and contract-stage-uint, which change neighboring lines.
 
@@ -20,9 +20,9 @@ When one is merged or closed, update its row here and **Upstream** in `CHANGELOG
 | 8 | [fragment-group](patches/fragment-group.patch) | 948ea62 | Merged | [#10](https://github.com/ACClientLib/ACProtocol/pull/10), [text](prs/fragment-group.md) |  |
 | 9 | control-text | 20a26f3 | Merged | [#15](https://github.com/ACClientLib/ACProtocol/pull/15), in admin-f7c2 | |
 | 10 | [admin-f7c2](patches/admin-f7c2.patch) | 20a26f3 | Merged | [#15](https://github.com/ACClientLib/ACProtocol/pull/15), [text](prs/admin-f7c2.md) | Includes control-text |
-| 11 | string32l-password | 9cca1ee, ae01d97 | Submitted | [#11](https://github.com/ACClientLib/ACProtocol/pull/11), in string32l-login | |
-| | [string32l-login](patches/string32l-login.patch) | 9cca1ee, ae01d97, 7cf214c | Submitted | [#11](https://github.com/ACClientLib/ACProtocol/pull/11), [text](prs/string32l-login.md) | Combines string32l-password, string32l-ticket and wstring-text |
-| 12 | string32l-ticket | 7cf214c | Submitted | [#11](https://github.com/ACClientLib/ACProtocol/pull/11), in string32l-login | |
+| 11 | string32l-password | 9cca1ee, ae01d97 | Merged | [#11](https://github.com/ACClientLib/ACProtocol/pull/11), in string32l-login | |
+| | [string32l-login](patches/string32l-login.patch) | 9cca1ee, ae01d97, 7cf214c | Merged | [#11](https://github.com/ACClientLib/ACProtocol/pull/11), [text](prs/string32l-login.md) | Combines string32l-password, string32l-ticket and wstring-text |
+| 12 | string32l-ticket | 7cf214c | Merged | [#11](https://github.com/ACClientLib/ACProtocol/pull/11), in string32l-login | |
 | 13 | [title-table-version](patches/title-table-version.patch) | a729da9 | Merged | [#16](https://github.com/ACClientLib/ACProtocol/pull/16), [text](prs/title-table-version.md) |  |
 | 14 | [rawmotion-4byte-ids](patches/rawmotion-4byte-ids.patch) | cb76555 | Merged | [#17](https://github.com/ACClientLib/ACProtocol/pull/17), [text](prs/rawmotion-4byte-ids.md) |  |
 | 15 | [rawmotion-command-count](patches/rawmotion-command-count.patch) | 7a37db7 | Merged | [#18](https://github.com/ACClientLib/ACProtocol/pull/18), [text](prs/rawmotion-command-count.md) |  |
@@ -34,7 +34,7 @@ When one is merged or closed, update its row here and **Upstream** in `CHANGELOG
 | 21 | [trade-close-tradeclosed](patches/trade-close-tradeclosed.patch) | df5732a, 6ef6058 | Merged | [#46](https://github.com/ACClientLib/ACProtocol/pull/46), [text](prs/trade-close-tradeclosed.md) |  |
 | 22 | [trade-close-unknown1](patches/trade-close-unknown1.patch) | c76609e, 6ef6058 | **Held back** | | No capture has it, ACE and GDLE disagree about what it means, and the client never tests the reason. A retail capture with it, or a server's source, would settle it |
 | 23 | [channel-sender-name](patches/channel-sender-name.patch) | a98535c | Merged | [#47](https://github.com/ACClientLib/ACProtocol/pull/47), [text](prs/channel-sender-name.md) |  |
-| 24 | wstring-text | ae01d97 | Submitted | [#11](https://github.com/ACClientLib/ACProtocol/pull/11), in string32l-login | |
+| 24 | wstring-text | ae01d97 | Merged | [#11](https://github.com/ACClientLib/ACProtocol/pull/11), in string32l-login | |
 | 25 | [command-values](patches/command-values.patch) | 5bc803c | Merged | [#39](https://github.com/ACClientLib/ACProtocol/pull/39), [text](prs/command-values.md) | Includes command-names-10f-117, command-magic-name and command-telegraph |
 | 26 | [stance-graze-magic](patches/stance-graze-magic.patch) | 4eca1bf | Merged | [#40](https://github.com/ACClientLib/ACProtocol/pull/40), [text](prs/stance-graze-magic.md) |  |
 | 27 | [stance-thrown-values](patches/stance-thrown-values.patch) | 4eca1bf | Merged | [#41](https://github.com/ACClientLib/ACProtocol/pull/41), [text](prs/stance-thrown-values.md) |  |
@@ -59,7 +59,8 @@ When one is merged or closed, update its row here and **Upstream** in `CHANGELOG
 | 45 | [house-restrictions-message](patches/house-restrictions-message.patch) | 9de429e | Merged | [#26](https://github.com/ACClientLib/ACProtocol/pull/26), [text](prs/house-restrictions-message.md) | ACE sends it as an event. Says so, and offers to keep both |
 | 46 | [contract-times-double](patches/contract-times-double.patch) | cd9bfc2 | Merged | [#20](https://github.com/ACClientLib/ACProtocol/pull/20), [text](prs/contract-times-double.md) |  |
 | 47 | [contract-stage-uint](patches/contract-stage-uint.patch) | be87730 | Merged | [#21](https://github.com/ACClientLib/ACProtocol/pull/21), [text](prs/contract-stage-uint.md) | Conflicts with contract-times-double (same lines). Rebase whichever is merged second |
-| 48 | [update-string-order](patches/update-string-order.patch) | 83420a0 | Submitted | [#27](https://github.com/ACClientLib/ACProtocol/pull/27), [text](prs/update-string-order.md) | The client reads the other order, so it ignored what retail servers sent. Explained there |
+| 48 | [update-string-order](patches/update-string-order.patch) | 83420a0 | Merged | [#27](https://github.com/ACClientLib/ACProtocol/pull/27), [text](prs/update-string-order.md) | The client reads the other order, so it ignored what retail servers sent. Explained there |
 | 49 | [float-updates-double](patches/float-updates-double.patch) | 5b0c09c | Merged | [#30](https://github.com/ACClientLib/ACProtocol/pull/30), [text](prs/float-updates-double.md) |  |
 | 50 | [remove-permission-opcode](patches/remove-permission-opcode.patch) | 3dae7cd | Merged | [#28](https://github.com/ACClientLib/ACProtocol/pull/28), [text](prs/remove-permission-opcode.md) |  |
 | 51 | [hashtable-bucket-index](patches/hashtable-bucket-index.patch) | 14a1712 | Merged | [#48](https://github.com/ACClientLib/ACProtocol/pull/48), [text](prs/hashtable-bucket-index.md) | Added after the split into 50 |
+| 52 | [s2c-optional-headers](patches/s2c-optional-headers.patch) | 22b8eed, 3d69811 | Merged | [#49](https://github.com/ACClientLib/ACProtocol/pull/49), [text](prs/s2c-optional-headers.md) | Both changes to the headers of `S2CPacket` in one |

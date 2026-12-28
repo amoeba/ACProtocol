@@ -24,7 +24,7 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ## 2026-12-28: Read `LogonServerAddr` and `Referral` in the order of their flags
 
-- **Upstream:** Not ready. No capture shows this order, only the client's code
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#49](https://github.com/ACClientLib/ACProtocol/pull/49). No capture shows this order, only the client's code
 - **Change:** [`3d69811`](https://github.com/amoeba/ACProtocol/commit/3d69811d5cf8b1b886e0b7153aa78d458aa12baf), [#37](https://github.com/amoeba/ACProtocol/pull/37)
 - **Before:** [`protocol.xml` L8484-L8492](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8484-L8492)
 
@@ -87,7 +87,7 @@ print({hex(flags): (n, exact[flags]) for flags, n in sorted(total.items())})
 
 ## 2026-12-28: Add five optional headers to `S2CPacket`
 
-- **Upstream:** Not submitted
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#49](https://github.com/ACClientLib/ACProtocol/pull/49).
 - **Change:** [`22b8eed`](https://github.com/amoeba/ACProtocol/commit/22b8eedb0c2d7a97a16143d2930de355f6684f75), [#36](https://github.com/amoeba/ACProtocol/pull/36)
 - **Before:** [`protocol.xml` L8483-L8508](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8483-L8508)
 
@@ -411,7 +411,7 @@ GROUP BY ALL ORDER BY 1, 2;
 
 ## 2026-12-26: Read the property before the object in `Qualities_UpdateString`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#27](https://github.com/ACClientLib/ACProtocol/pull/27).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#27](https://github.com/ACClientLib/ACProtocol/pull/27).
 - **Change:** [`83420a0`](https://github.com/amoeba/ACProtocol/commit/83420a0dcc768137c2c92de1b92f63871408bc8d), [#32](https://github.com/amoeba/ACProtocol/pull/32)
 - **Before:** [`protocol.xml` L8052-L8053](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8052-L8053)
 
@@ -2503,7 +2503,7 @@ WHERE u32(h,12) = 41;
 
 ## 2026-12-24: Use `String32L` for the login ticket
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#11](https://github.com/ACClientLib/ACProtocol/pull/11).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#11](https://github.com/ACClientLib/ACProtocol/pull/11).
 - **Change:** [`7cf214c`](https://github.com/amoeba/ACProtocol/commit/7cf214c62395037cf0ff5f7c74eafb0dae8eb7c7), [#3](https://github.com/amoeba/ACProtocol/pull/3)
 - **Before:** [`protocol.xml` L5417-L5419](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5417-L5419)
 
@@ -2570,7 +2570,7 @@ print(len(files), 'captures', dict(total))
 
 ## 2026-12-24: Use `String32L` for the login password
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#11](https://github.com/ACClientLib/ACProtocol/pull/11).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#11](https://github.com/ACClientLib/ACProtocol/pull/11).
 - **Change:** [`9cca1ee`](https://github.com/amoeba/ACProtocol/commit/9cca1ee2d8d19b233db35b314d104fed9355c153), [#3](https://github.com/amoeba/ACProtocol/pull/3)
 - **Before:** [`protocol.xml` L5335](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5335), [`protocol.xml` L5414-L5416](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5414-L5416)
 
