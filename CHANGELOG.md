@@ -2098,7 +2098,7 @@ GROUP BY ALL ORDER BY messages DESC;
 
 ## 2026-12-25: Add `Unknown1` (`0x1`) to `EndTradeReason`
 
-- **Upstream:** Not ready. Held back: no capture has it, ACE and GDLE disagree about what it means, and the client never tests the reason. A retail capture with it, or a server's source, would settle it.
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#51](https://github.com/ACClientLib/ACProtocol/pull/51). It was held back at first, as no retail capture has it. It says so in its text.
 - **Change:** [`c76609e`](https://github.com/amoeba/ACProtocol/commit/c76609e0883e03cca6a399364b3b2407fe9435d4), and part of [`6ef6058`](https://github.com/amoeba/ACProtocol/commit/6ef6058bcbe4df9cea228b643fafd9dd6bb4be0a), [#12](https://github.com/amoeba/ACProtocol/pull/12)
 - **Before:** [`protocol.xml` L2524-L2528](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2524-L2528)
 
@@ -2242,7 +2242,7 @@ GROUP BY ALL ORDER BY ALL;
 
 ## 2026-12-24: Add a case to `ItemProfile` for items without a description
 
-- **Upstream:** Not ready. Held back: upstream already reads nothing for a value without a case, as `LoginRequestHeader` does for auth type 1, so nothing is wrong. Ask the maintainer whether they want empty cases.
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#50](https://github.com/ACClientLib/ACProtocol/pull/50). It was held back at first, as a value without a case might just mean that nothing follows. But the readers of asheron-rs reject such values.
 - **Change:** part of [`070f219`](https://github.com/amoeba/ACProtocol/commit/070f219aff84c042d0f804ca068c36e06d8ec0fc), [#7](https://github.com/amoeba/ACProtocol/pull/7)
 - **Before:** [`protocol.xml` L6088-L6095](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6088-L6095)
 
