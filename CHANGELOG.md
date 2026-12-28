@@ -22,6 +22,63 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-27: Give `Character_RemovePlayerPermission` its opcode, `0x021A`
+
+- **Upstream:** Not submitted
+- **Change:** [`bd0a1b3`](https://github.com/amoeba/ACProtocol/commit/bd0a1b395c130efe86d186c812f1eb85812690b4), [#34](https://github.com/amoeba/ACProtocol/pull/34)
+- **Before:** [`protocol.xml` L375](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L375), [L7200-L7202](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7200-L7202)
+
+The action for `/permit remove` had the opcode `0x0220`, but the retail client sends `0x021A`, right after the `0x0219` of `/permit add`. With the old opcode, a reader doesn't know what the client sent. The only field, a string, was right. Both the enum and the action change, and move to their place by number.
+
+**Breaking for generated code:** the value of `Character_RemovePlayerPermission` in `GameAction` changes from `0x0220` to `0x021A`. Its name stays the same.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Has `0x021A`, and reads one string | [`GameActionType.cs` L100](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/GameActionType.cs#L100), [`GameActionRemovePlayerPermission.cs` L7-L13](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameAction/Actions/GameActionRemovePlayerPermission.cs#L7-L13) |
+| GDLE | Has `0x021A`, and reads one string | [`GameEnums.h` L4169](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L4169), [`ClientEvents.cpp` L3378-L3380](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L3378-L3380) |
+| Chorizite | **Disagrees:** has `0x0220`, as the old schema that it's generated from | [`protocol.xml` L380](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L380), [L7242](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L7242) |
+| Pcaps | Don't have it: nobody took a permission back, so there's neither a `0x021A` nor a `0x0220` | Below |
+
+Chorizite only repeats the old schema, so it isn't a second source for `0x0220`.
+
+As the captures don't have it, the main evidence is what the retail client itself sends. With the client in Wine against gromnie-server on 2026-12-27, typing `/permit remove Bob` sent this action. `Bob` is a test character. After the opcode, the string uses exactly all 8 bytes:
+
+```
+1A020000 0300 426F62 000000
+```
+
+Decompiled code of the client agrees. `CM_Character::Event_RemovePlayerPermission` writes 538 (`0x021A`) and then the name, in both builds ([2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L684447-L684475), [2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient.c#L699582-L699609)).
+
+The captures have 24,186,109 game actions, in 3,646 files:
+
+| Opcode | Actions |
+|---|---|
+| `0x0219`, `/permit add` | 120, in 24 captures. All have exactly the size for one string |
+| `0x021A` | 0 |
+| `0x0220` | 0 |
+
+**Not proven:** that retail servers took `0x021A`, as no capture has one.
+
+<details>
+<summary>Query</summary>
+
+```sql
+LOAD ac_pcap;
+SET threads = 2;
+CREATE TEMP TABLE a AS
+SELECT filename, size, hex(data[10:10]) || hex(data[9:9]) AS action,
+       hex(data[11:12]) AS high,
+       TRY_CAST('0x' || hex(data[14:14]) || hex(data[13:13]) AS UINTEGER) AS length
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B1'::UINTEGER;
+SELECT count(*) AS actions, count(DISTINCT filename) AS captures FROM a;
+SELECT action, count(*) AS actions, count(DISTINCT filename) AS captures,
+       count(*) FILTER (size = 12 + (2 + length + 3) // 4 * 4) AS exact_size
+FROM a WHERE action IN ('0219', '021A', '0220') AND high = '0000' GROUP BY 1;
+```
+
+</details>
+
 ## 2026-12-26: Read the values of float properties in updates as `double`
 
 - **Upstream:** Not submitted
