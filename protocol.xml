@@ -2891,7 +2891,7 @@
 			<value name="Baelzharon" value="Free" />
 		</enum>
 		<enum name="PortalBitmask" parent="int">
-			<value name="Undef" value="0x00" text="Upstream also has this as NotPassable" />
+			<value name="Undef" value="0x00" />
 			<value name="Unrestricted" value="0x01" />
 			<value name="NoPk" value="0x02" />
 			<value name="NoPKLite" value="0x04" />
@@ -6100,7 +6100,7 @@
 			<field name="InFriends" type="PackableList" genericType="ObjectId" />
 		</type>
 		<type name="ItemProfile" text="Data related to an item, namely the amount and description">
-			<field type="uint" name="PackedAmount">
+			<field type="int" name="PackedAmount">
 				<subfield type="int" name="Amount" value="(PackedAmount &lt;&lt; 8) &gt;&gt; 8" text="the number of items for sale (-1 for an unlimited supply)" />
 				<subfield type="int" name="PwdType" value="PackedAmount &gt;&gt; 24" text="flag indicating whether the new or old PublicWeenieDesc is used, or 0 for neither" />
 			</field>
@@ -7659,7 +7659,7 @@
 		<type name="Trade_AddToTrade" queue="UIQueue" text="AddToTrade: Item was added to trade window" type="0x0200" lastUpdater="zegeger" lastUpdate="20170913">
 			<field type="ObjectId" name="ObjectId" text="The item being added to the trade window" />
 			<field type="TradeSide" name="Side" text="Side of the trade window the object was added to" />
-			<field type="uint" name="Slot" text="Slot in the trade window that the object goes in. Servers always send 0" />
+			<field type="uint" name="Slot" text="Slot in the trade window that the object goes in. Always 0 in captures" />
 		</type>
 		<type name="Trade_RemoveFromTrade" queue="UIQueue" text="Removes an item from the trade window, not sure if this is used still?" type="0x0201" lastUpdater="zegeger" lastUpdate="20170913">
 			<field type="ObjectId" name="ObjectId" text="The item being removed from the trade window" />
@@ -7869,7 +7869,7 @@
 				<field type="string" name="AccountToRestoreTo" text="Account name to restore the character on" />
 			</type>
 			<type name="Communication_TurbineChat" queue="Logon" text="Send or receive a message using Turbine Chat." type="0xF7DE" lastUpdater="zegeger" lastUpdate="20170913">
-				<field type="uint" name="MmessageSize" text="the number of bytes that follow after this DWORD" />
+				<field type="uint" name="MessageSize" text="the number of bytes that follow after this DWORD" />
 				<field type="TurbineChatType" name="Type" text="the type of data contained in this message" />
 				<field type="uint" name="BlobDispatchType" />
 				<field type="int" name="TargetType" />
@@ -7903,7 +7903,7 @@
 								<field type="uint" name="ExtraDataSize" text="the number of bytes that follow after this DWORD" />
 								<field type="ObjectId" name="SpeakerId" text="the object Id of the player sending the message (should be you)" />
 								<field type="int" name="HResult" />
-								<field type="uint" name="ChatType" />
+								<field type="ChatType" name="ChatType" />
 							</case>
 						</switch>
 					</case>
