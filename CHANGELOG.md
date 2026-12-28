@@ -22,6 +22,134 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-28: Add five optional headers to `S2CPacket`
+
+- **Upstream:** Not submitted
+- **Change:** [`22b8eed`](https://github.com/amoeba/ACProtocol/commit/22b8eedb0c2d7a97a16143d2930de355f6684f75), [#36](https://github.com/amoeba/ACProtocol/pull/36)
+- **Before:** [`protocol.xml` L8483-L8508](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8483-L8508)
+
+`S2CPacket` had no fields for five headers that retail servers sent: `ServerSwitch`, `RequestRetransmit`, `RejectRetransmit`, `TimeSync` and `Flow`. Their bytes were read as whatever came next, such as fragments. Now they're there, in the order of their flags. The types are the ones that `C2SPacket` has, except for the time, which is a `double` in seconds.
+
+**Breaking for generated code:** `S2CPacket` has the new fields `ServerSwitch`, `RetransmitSequences`, `RejectSequences`, `Time` and `Flow`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Agrees. It reads all five in this order, from packets in either direction, and skips the 8 bytes of `ServerSwitch`. It writes both lists, and the time as a double between the acknowledgment and the echo. It has a packet with a `ServerSwitch` of two `uint`s, but nothing sends it, and it never writes `Flow` | [`PacketHeaderOptional.cs` L46-L123](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/PacketHeaderOptional.cs#L46-L123), [`NetworkSession.cs` L480](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/NetworkSession.cs#L480), [L1136-L1171](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/NetworkSession.cs#L1136-L1171), [`PacketRejectRetransmit.cs` L7-L17](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Packets/PacketRejectRetransmit.cs#L7-L17), [`PacketOutboundServerSwitch.cs` L5-L13](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Packets/PacketOutboundServerSwitch.cs#L5-L13) |
+| GDLE | Agrees on four. It writes both lists as a count and that many sequences, and the time as a double after the acknowledgment. It only reads `Flow`, as 4 and 2 bytes. It doesn't have `ServerSwitch`: a comment says that it isn't sure what `0x100` is | [`PacketController.cpp` L218-L230](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PacketController.cpp#L218-L230), [L341-L349](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PacketController.cpp#L341-L349), [L509-L517](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PacketController.cpp#L509-L517), [L700-L713](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PacketController.cpp#L700-L713), [`NetworkDefs.h` L56](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/NetworkDefs.h#L56) |
+| Chorizite | Has the same gap, as the old schema that it's generated from. Its `C2SPacket` has all five, with the time as a `ulong` | [`protocol.xml` L8534-L8559](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L8534-L8559), [L8487-L8524](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L8487-L8524) |
+| Pcaps | The new layout uses exactly all bytes of all 29,282,575 packets with one of the five. The old one does for 1,843 | Below |
+
+4,190 of the captures have packets from a server. This counts those with at least one of the five headers. A packet with several is in several rows. Packets that more than one capture holds are counted each time. "Fit" means that the headers, and then whole fragments, use exactly all bytes:
+
+| Header | Packets | Fit the new layout | Fit the old one |
+|---|---|---|---|
+| `ServerSwitch` (`0x00000100`) | 22,225 | 22,225 | 8 |
+| `RequestRetransmit` (`0x00001000`) | 203,131 | 203,131 | 105 |
+| `RejectRetransmit` (`0x00002000`) | 4,075 | 4,075 | 11 |
+| `TimeSync` (`0x01000000`) | 1,543,645 | 1,543,645 | 1,679 |
+| `Flow` (`0x08000000`) | 28,690,189 | 28,690,189 | 40 |
+
+The headers came in 65 combinations, not counting the flags for encryption and for sending again. The new layout fits all packets of each. The old one only fits some with fragments, where the bytes of the missing header look like the start of a fragment by chance.
+
+Read as a double, the time is between 0 and 1,000,000,000 in all 1,543,645 packets with `TimeSync`. The second value of `ServerSwitch` is always 0.
+
+For example, this packet from Darktide has the flags `RejectRetransmit` and `Flow`. After the header come one rejected sequence (`0xB7A`), and then 598 bytes in the interval `0x363`:
+
+```
+840B0000 02200008 C6CF2E76 1100 6503 0E00 0200
+01000000 7A0B0000
+56020000 6303
+```
+
+The retail client of 2015 agrees. It keeps the readers of these headers sorted by flag ([L466128-L466153](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466128-L466153)), and has one for each of the five ([L793520-L793675](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L793520-L793675)). It makes the header for the time from a double (`CTimeSyncHeader::CreateFromData`, [L374825](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L374825)), and reads 4 and 2 bytes for `Flow` ([L466466](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466466)). The lists are read by `CSeqIDListHeader`, which refuses more than 114 sequences ([L466520](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466520), [L466607](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466607)).
+
+**Not proven:** that the time in `C2SPacket` is a `double` too. ACE reads it as one, but it's a `ulong` there, and this doesn't change it.
+
+<details>
+<summary>Script</summary>
+
+```python
+# python3 s2c_headers.py */*.pcap.zst, from the folder that holds the server folders
+import collections, struct, subprocess, sys
+
+# Optional headers in the order of their flags, with their sizes. Those of -1 are a
+# count and that many u32s.
+SIZES = [(0x100, 8), (0x200, 16), (0x1000, -1), (0x2000, -1), (0x4000, 4), (0x40000, 32),
+         (0x1000000, 8), (0x4000000, 8), (0x8000000, 6)]
+ADDED = 0x100 | 0x1000 | 0x2000 | 0x1000000 | 0x8000000  # what S2CPacket didn't have
+
+def fits(flags, body, without=0):
+    """Whether the headers and then whole fragments use exactly all bytes."""
+    at = 0
+    try:
+        for flag, size in SIZES:
+            if flags & flag & ~without:
+                at += size if size >= 0 else 4 + 4 * struct.unpack_from('<I', body, at)[0]
+        while flags & 4 and at < len(body):
+            count, size, index = struct.unpack_from('<HHH', body, at + 8)
+            if size < 16 or index >= count:
+                return False
+            at += size
+    except struct.error:
+        return False
+    return at == len(body)
+
+def offset(flags, body, wanted):
+    at = 0
+    for flag, size in SIZES:
+        if flag == wanted:
+            return at
+        if flags & flag:
+            at += size if size >= 0 else 4 + 4 * struct.unpack_from('<I', body, at)[0]
+
+def server_packets(path):
+    data = subprocess.run(['zstd', '-dc', path], stdout=subprocess.PIPE).stdout
+    if data[:4] not in (b'\xd4\xc3\xb2\xa1', b'\x4d\x3c\xb2\xa1'):
+        return
+    unit = 1e6 if data[:4] == b'\xd4\xc3\xb2\xa1' else 1e9
+    at = 24
+    while at + 16 <= len(data):
+        seconds, part, length, _ = struct.unpack_from('<4I', data, at)
+        frame = data[at + 16:at + 16 + length]
+        at += 16 + length
+        if len(frame) < 62 or frame[12:14] != b'\x08\x00' or frame[23] != 17:
+            continue
+        udp = 14 + (frame[14] & 15) * 4
+        source, target, size = struct.unpack_from('>3H', frame, udp)
+        packet = frame[udp + 8:udp + size]
+        if 9000 <= source <= 9020 and not 9000 <= target <= 9020 and len(packet) >= 20:
+            if struct.unpack_from('<H', packet, 16)[0] == len(packet) - 20:
+                yield seconds + part / unit, packet
+
+total, new, old, times, switches, files = (collections.Counter() for _ in range(6))
+for path in sys.argv[1:]:
+    for when, packet in server_packets(path):
+        flags, body = struct.unpack_from('<I', packet, 4)[0], packet[20:]
+        files[path] = 1
+        if not flags & ADDED:
+            continue
+        flags &= ~3  # sent again, and encrypted: these have no data
+        total[flags] += 1
+        new[flags] += fits(flags, body)
+        old[flags] += fits(flags, body, ADDED)
+        if flags & 0x1000000:
+            # A double in seconds. Read as an integer, it couldn't be this close.
+            time = struct.unpack_from('<d', body, offset(flags, body, 0x1000000))[0]
+            times[0 < time < 1e9] += 1
+        if flags & 0x100:
+            switches[struct.unpack_from('<I', body, offset(flags, body, 0x100) + 4)[0]] += 1
+print('files', len(files), 'packets', sum(total.values()), 'new', sum(new.values()), 'old', sum(old.values()))
+for flag in (0x100, 0x1000, 0x2000, 0x1000000, 0x8000000):
+    print(f'0x{flag:08X}', *(sum(n for flags, n in c.items() if flags & flag) for c in (total, new, old)))
+print('times', dict(times), 'switches', dict(switches))
+for flags, n in sorted(total.items()):
+    print(f'0x{flags:08X} {n} {new[flags]} {old[flags]}')
+```
+
+</details>
+
+---
+
 ## 2026-12-27: Read the top byte of a `PHashTable`'s size as an index, not a power of two
 
 - **Upstream:** Submitted in [ACClientLib/ACProtocol#48](https://github.com/ACClientLib/ACProtocol/pull/48).
