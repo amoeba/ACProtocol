@@ -94,6 +94,8 @@ For the first line, use the harness and model that really wrote the PR, such as 
 
 The Chorizite row says whether its `protocol.xml` has this bug. Say it only there. Check the latest commit of [Chorizite.ACProtocol](https://github.com/Chorizite/Chorizite.ACProtocol). It has its own copy of the file, with some differences, so look at the lines instead of assuming that it matches upstream.
 
+To see what a change does to Chorizite's bindings, make the same change in a scratch clone of it and run [scripts/chorizite-check.sh](scripts/chorizite-check.sh). Always do this if the change removes or renames something, or adds a type. If it stops Chorizite compiling, say so under **Effect**.
+
 Show the code right below the claim it proves, in 10 lines or fewer:
 
 - **`protocol.xml` upstream:** put the permalink alone on its own line, with a blank line above and below. GitHub shows it as a highlighted snippet. Link to a commit in `ACClientLib/ACProtocol`, not our fork, as this only works for the repo that the PR is in.
