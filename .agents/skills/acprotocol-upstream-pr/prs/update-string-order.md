@@ -8,7 +8,7 @@ Retail servers sent the property first in this message, and then the object. The
 
 https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8050-L8055
 
-This swaps them. Both are 4 bytes, so nothing else moves.
+This swaps them, and notes in the text that the client reads them the other way round. Both are 4 bytes, so nothing else moves.
 
 The other updates of objects, such as `Qualities_UpdateInt`, do have the object first, and stay as they are.
 

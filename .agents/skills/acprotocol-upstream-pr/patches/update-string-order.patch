@@ -1,5 +1,5 @@
 diff --git a/protocol.xml b/protocol.xml
-index 3fad1f4..01180ba 100644
+index 3fad1f4..c430492 100644
 --- a/protocol.xml
 +++ b/protocol.xml
 @@ -8049,8 +8049,8 @@
@@ -8,7 +8,7 @@ index 3fad1f4..01180ba 100644
  				<field type="byte" name="Sequence" text="sequence number" />
 -				<field type="ObjectId" name="ObjectId" text="object Id" />
  				<field type="PropertyString" name="Key" text="String property Id" />
-+				<field type="ObjectId" name="ObjectId" text="object Id. It comes after the property here, unlike in the other updates of objects" />
++				<field type="ObjectId" name="ObjectId" text="object Id. Retail servers sent it after the property, but the client reads it first, so it ignores this message" />
  				<align type="DWORD" />
  				<field type="string" name="Value" text="String property value" />
  			</type>
