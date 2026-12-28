@@ -27,13 +27,15 @@ Retail servers sent the first three, for the same spells.
 |---|---|---|
 | Retail client | Has the four categories in its spell table | Script below |
 | Retail captures | 39 messages have 700, 701 or 702 | Query below |
-| ACE | Doesn't have them: goes from 699 to 704 | [`SpellCategory.cs` L703-L704](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/SpellCategory.cs#L703-L704) |
+| ACE | Doesn't have the categories: goes from 699 to 704. Has the four spells, with the names used here | [`SpellCategory.cs` L703-L704](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/SpellCategory.cs#L703-L704), [`SpellId.cs` L6179-L6183](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/SpellId.cs#L6179-L6183) |
 | GDLE | Doesn't have them: its list ends at 699 | [`GameEnums.h` L5143-L5147](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/GameEnums.h#L5143-5147) |
 | Chorizite | Has the same bug: goes from 699 to 704 | [`protocol.xml` L5181-L5182](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5181-L5182) |
 
 ## What I'm not sure about
 
-**The names are mine.** I found no source that names these categories. I used the name of the only spell in each, like `LifeGiverMhoire` (693). I'm happy to change them.
+**The names are mine.** I found no source that names these categories. Each has only one spell, so I used that spell's name, spelled as in ACE's `SpellId`. I'm happy to change them.
+
+ACE's history suggests that the gap is an oversight. Its list was added in two parts: 0 to 699 in [July 2018](https://github.com/ACEmulator/ACE/commit/e2f21ae48f89b44807bb1e44590fb8990817623b), and 704 to 733 in [March 2019](https://github.com/ACEmulator/ACE/commit/f46401248b11b160ba8a00a8d38504dc62a136d4), which was about items that level up. The names in the second part follow the names of their spells too: "Paragon's Endurance I" to "V" are in `ParagonEnduranceRaising`.
 
 ## Effect
 

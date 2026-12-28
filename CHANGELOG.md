@@ -499,7 +499,7 @@ The spells are from the spell table (`0x0E00000E`) in the `client_portal.dat` wi
 
 **Not proven:** 703 isn't in the captures. It rests on the data file alone.
 
-**Added on 2026-12-27:** the client confirms `Cooldown`: it looks for an enchantment with `0x8000` plus the item's cooldown ID ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient.c#L230823-L230832)). The script in [the PR](https://github.com/ACClientLib/ACProtocol/pull/23) shows that 700 to 703 are the only categories in the client's spell table that the schema lacks. GDLE does have a list of categories, which ends at 699.
+**Added on 2026-12-27:** the client confirms `Cooldown`: it looks for an enchantment with `0x8000` plus the item's cooldown ID ([2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient.c#L230823-L230832)). The script in [the PR](https://github.com/ACClientLib/ACProtocol/pull/23) shows that 700 to 703 are the only categories in the client's spell table that the schema lacks. GDLE does have a list of categories, which ends at 699. ACE added its list in two parts, [0 to 699](https://github.com/ACEmulator/ACE/commit/e2f21ae48f89b44807bb1e44590fb8990817623b) and [704 to 733](https://github.com/ACEmulator/ACE/commit/f46401248b11b160ba8a00a8d38504dc62a136d4), so the gap is probably an oversight. Its `SpellId` has the four spells with the names used here ([L6179-L6183](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Entity/Enum/SpellId.cs#L6179-L6183)).
 
 In the query's output, the bytes of each number are the other way round: `BC02` is 700, and `0080` is `0x8000`.
 
