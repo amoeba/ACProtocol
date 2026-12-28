@@ -22,10 +22,91 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-27: Read the top byte of a `PHashTable`'s size as an index, not a power of two
+
+- **Upstream:** Not submitted
+- **Change:** COMMIT, PULL
+- **Before:** [`protocol.xml` L5359](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5359)
+
+The top byte of a `PHashTable`'s size was read as a power of two, so `0x03` was 8 buckets. It's an index into the client's list of bucket counts, where 3 is 89. `Buckets` becomes `BucketSizeIndex`, and its text has the list. It also says that the entries must be in the order of their buckets, because the client drops those that aren't. The bytes and `Count` stay as they were.
+
+**Breaking for generated code:** the subfield `Buckets` is now `BucketSizeIndex`, with a different value.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Agrees on the result, not on the field. It writes `0x03` and `0x01` in the top byte, as 768 and 256 in a 16-bit field that its comments call unused, but sorts the entries by ID modulo 89 and 23. Those are what the list has at 3 and 1 | [`RestrictionDB.cs` L82-L98](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/RestrictionDB.cs#L82-L98), [`AllegianceHierarchy.cs` L164-L176](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/Structure/AllegianceHierarchy.cs#L164-L176) |
+| GDLE | **Disagrees:** takes the top byte as the number of buckets itself, and ignores it when reading. It writes the entries in order of their keys. For houses it uses a `PackableHashTable` instead | [`Packable.h` L448](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Support/Packable.h#L448), [L485](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/Support/Packable.h#L485), [`PublicWeenieDesc.h` L16](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PhatSDK/PublicWeenieDesc.h#L16) |
+| Chorizite | **Disagrees:** has the power of two, as the old schema that it's generated from. Its reader doesn't use it | [`protocol.xml` L5401](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5401), [`BinaryReaderExtensions.cs` L90-L104](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Extensions/BinaryReaderExtensions.cs#L90-L104) |
+| Pcaps | All house tables have 3, and all are sorted by ID modulo 89 | Below |
+
+GDLE can't be right for retail: with 3 buckets, or with the keys in order, the captured tables wouldn't be sorted by ID modulo 89.
+
+There are 122 messages `0x0248` (`House_UpdateRestrictions`) in 55 captures, with up to 41 entries. All have 3 in the top byte, and use exactly all bytes. 64 have two or more entries. This is how many of those are sorted by ID modulo each number of buckets:
+
+| Buckets | Sorted |
+|---|---|
+| 8, the old meaning of 3 | 6 of 64 |
+| 11 | 6 of 64 |
+| 23 | 3 of 64 |
+| 47 | 3 of 64 |
+| **89** | **64 of 64** |
+| 191 | 3 of 64 |
+| 383 | 5 of 64 |
+| 761 | 5 of 64 |
+| 768 | 4 of 64 |
+
+The few that are also sorted by another number are small tables, of 2 to 9 entries.
+
+The retail client agrees. When it reads such a table, it uses the top byte as an index into `g_bucketSizesBegin`, limited to the last one, and makes that many buckets. When it writes one, it puts the index there. Then `add_for_unpacking` takes each entry, and refuses one whose bucket is lower than that of the entry before. The caller doesn't check that, so the entry is lost. See `PHashTable<unsigned long,unsigned long>::StreamPack` in the build of 2013 ([L473362-L473465](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient.c#L473362-L473465)), and in the one of 2015 the same code for `PHashTable<unsigned long,SpellSet>` ([L447763-L447871](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L447763-L447871)) and `add_for_unpacking` ([L447906-L447934](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L447906-L447934)).
+
+The list itself is data in the client of 2015 (`acclient.exe`, SHA-1 `afcff54edc9b0c0efdd4f761048c2ea1e4c248b8`): 23 numbers of 32 bits from address `0x795670`, followed by how many there are.
+
+This was found with the client in Wine against gromnie-server, which wrote these tables in random order. Guests of a house were locked out of it now and then.
+
+**Not proven:** the index for tables other than those of houses. The officers in the 140,440 messages `0x0020` (`Allegiance_AllegianceUpdate`) always have 1 in the top byte, but there's never an officer to see the order of.
+
+<details>
+<summary>Queries</summary>
+
+```sql
+LOAD ac_pcap;
+SET threads = 3;
+CREATE TEMP TABLE m AS
+SELECT row_number() OVER () AS id, filename, size, data,
+       TRY_CAST('0x' || hex(data[25:25]) AS UINTEGER) AS top,
+       TRY_CAST('0x' || hex(data[24:24]) || hex(data[23:23]) || hex(data[22:22]) AS UINTEGER) AS entries
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0x0248'::UINTEGER;
+SELECT top, count(*) AS messages, count(DISTINCT filename) AS captures, max(entries) AS most_entries,
+       count(*) FILTER (size = 25 + 8 * entries) AS exact_size, count(*) FILTER (entries > 1) AS with_two_or_more
+FROM m GROUP BY 1;
+CREATE TEMP TABLE keys AS
+SELECT id, i, CAST('0x' || hex(data[29+8*i:29+8*i]) || hex(data[28+8*i:28+8*i]) || hex(data[27+8*i:27+8*i]) || hex(data[26+8*i:26+8*i]) AS UINTEGER) AS key
+FROM (SELECT id, data, unnest(range(entries::BIGINT)) AS i FROM m WHERE entries > 1);
+SELECT buckets, count(*) AS tables, count(*) FILTER (sorted) AS sorted
+FROM (SELECT buckets, id, list(key % buckets ORDER BY i) = list(key % buckets ORDER BY key % buckets) AS sorted
+      FROM keys, unnest([8, 11, 23, 47, 89, 191, 383, 761, 768]) AS b(buckets) GROUP BY ALL)
+GROUP BY 1 ORDER BY 1;
+```
+
+The officers:
+
+```sql
+LOAD ac_pcap;
+SELECT hex(data[33:36]) AS officers, count(*) AS messages
+FROM read_ac_messages('*/*.pcap.zst')
+WHERE problem IS NULL AND NOT repeated AND opcode = '0xF7B0'::UINTEGER AND hex(data[13:16]) = '20000000'
+GROUP BY 1;
+```
+
+</details>
+
+---
+
 ## 2026-12-27: Give `Character_RemovePlayerPermission` its opcode, `0x021A`
 
 - **Upstream:** Submitted in [ACClientLib/ACProtocol#28](https://github.com/ACClientLib/ACProtocol/pull/28).
-- **Change:** [`bd0a1b3`](https://github.com/amoeba/ACProtocol/commit/bd0a1b395c130efe86d186c812f1eb85812690b4), [#34](https://github.com/amoeba/ACProtocol/pull/34)
+- **Change:** [`3dae7cd`](https://github.com/amoeba/ACProtocol/commit/3dae7cd5219c2471f12453ddfef91640514731e4), [#34](https://github.com/amoeba/ACProtocol/pull/34)
 - **Before:** [`protocol.xml` L375](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L375), [L7200-L7202](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7200-L7202)
 
 The action for `/permit remove` had the opcode `0x0220`, but the retail client sends `0x021A`, right after the `0x0219` of `/permit add`. With the old opcode, a reader doesn't know what the client sent. The only field, a string, was right. Both the enum and the action change, and move to their place by number.
