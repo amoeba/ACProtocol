@@ -24,7 +24,7 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ## 2026-12-27: Read the top byte of a `PHashTable`'s size as an index, not a power of two
 
-- **Upstream:** Not submitted
+- **Upstream:** Submitted in [ACClientLib/ACProtocol#48](https://github.com/ACClientLib/ACProtocol/pull/48).
 - **Change:** [`14a1712`](https://github.com/amoeba/ACProtocol/commit/14a171273be6128e60adac36dad3ce2293eceabd), [#35](https://github.com/amoeba/ACProtocol/pull/35)
 - **Before:** [`protocol.xml` L5359](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5359)
 
@@ -39,7 +39,7 @@ The top byte of a `PHashTable`'s size was read as a power of two, so `0x03` was 
 | Chorizite | **Disagrees:** has the power of two, as the old schema that it's generated from. Its reader doesn't use it | [`protocol.xml` L5401](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L5401), [`BinaryReaderExtensions.cs` L90-L104](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Extensions/BinaryReaderExtensions.cs#L90-L104) |
 | Pcaps | All house tables have 3, and all are sorted by ID modulo 89 | Below |
 
-GDLE can't be right for retail: with 3 buckets, or with the keys in order, the captured tables wouldn't be sorted by ID modulo 89.
+GDLE can't be right for retail: with 3 buckets, or with the keys in order, the captured tables wouldn't be sorted by ID modulo 89. Only 4 of the 64 tables are in the order of 3 buckets.
 
 There are 122 messages `0x0248` (`House_UpdateRestrictions`) in 55 captures, with up to 41 entries. All have 3 in the top byte, and use exactly all bytes. 64 have two or more entries. This is how many of those are sorted by ID modulo each number of buckets:
 

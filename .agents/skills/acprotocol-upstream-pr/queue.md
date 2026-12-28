@@ -60,3 +60,4 @@ When one is merged or closed, update its row here and **Upstream** in `CHANGELOG
 | 48 | [update-string-order](patches/update-string-order.patch) | 83420a0 | Submitted | [#27](https://github.com/ACClientLib/ACProtocol/pull/27), [text](prs/update-string-order.md) | The client reads the other order than retail servers sent. Says so |
 | 49 | [float-updates-double](patches/float-updates-double.patch) | 5b0c09c | Submitted | [#30](https://github.com/ACClientLib/ACProtocol/pull/30), [text](prs/float-updates-double.md) |  |
 | 50 | [remove-permission-opcode](patches/remove-permission-opcode.patch) | 3dae7cd | Submitted | [#28](https://github.com/ACClientLib/ACProtocol/pull/28), [text](prs/remove-permission-opcode.md) |  |
+| 51 | [hashtable-bucket-index](patches/hashtable-bucket-index.patch) | 14a1712 | Submitted | [#48](https://github.com/ACClientLib/ACProtocol/pull/48), [text](prs/hashtable-bucket-index.md) | Added after the split into 50 |
