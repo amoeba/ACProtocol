@@ -2538,7 +2538,7 @@
 			<value value="0x01" name="Unknown1" text="ACE sends this for a normal close, and GDLE when the players are too far apart. Not in retail captures from January 2017" />
 			<value value="0x02" name="EnteredCombat" />
 			<value value="0x51" name="Cancelled" text="GDLE's default. Not in retail captures from January 2017, so it may be TradeClosed cut short to one byte" />
-			<value value="0x451" name="TradeClosed" text="Retail sent this for most closes. Same number as TradeClosed in WeenieError. ACE and GDLE don't send it" />
+			<value value="0x451" name="TradeClosed" text="Retail servers sent this for most closed trades. The name is from WeenieError, which has the same number" />
 		</enum>
 		<enum name="TradeSide" parent="uint" text="The TradeSide identifies the side of the trade window.">
 			<value value="0x01" name="Self" />
@@ -8014,7 +8014,7 @@
 				<field type="ObjectId" name="ObjectId" text="Id of object being updated" />
 				<field type="PropertyPosition" name="Type" />
 			</type>
-			<type name="House_UpdateRestrictions" queue="UIQueue" text="Update Restrictions" type="0x0248" lastUpdater="zegeger" lastUpdate="20170913">
+			<type name="House_UpdateRestrictions" queue="UIQueue" text="Update Restrictions. Retail servers sent this as a message of its own, but ACE sends it as an event" type="0x0248" lastUpdater="zegeger" lastUpdate="20170913">
 				<field type="byte" name="Sequence" text="Sequence value for restrictions list for this house" />
 				<field type="ObjectId" name="SenderId" text="Object having restrictions updated" />
 				<field type="RestrictionDB" name="Restrictions" text="Restrictions database" />
@@ -8334,7 +8334,7 @@
 				<field type="uint" name="BannedUntil" text="Timestamp when ban expires, or 0 for permaban" />
 				<field type="string" name="Text" text="I believe this will be empty (len=1) in current version" />
 			</type>
-			<type name="Admin_UnknownF7C2" queue="Control" text="Purpose unknown. First message from a new server after a referral, seen only around weekly maintenance shutdowns" type="0xF7C2" lastUpdater="amoeba" lastUpdate="20261222">
+			<type name="Admin_UnknownF7C2" queue="Control" text="Purpose unknown, so the name is made up. In captures, always the first message from a new server, and only around weekly maintenance" type="0xF7C2" lastUpdater="amoeba" lastUpdate="20261222">
 				<field type="uint" name="Unknown" text="Always 1 in captures" />
 			</type>
 			<type name="Admin_ReceiveAccountData" queue="UIQueue" text="Admin Receive Account Data" type="0xF7CA" lastUpdater="zegeger" lastUpdate="20170913">

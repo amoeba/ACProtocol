@@ -8,7 +8,7 @@ Retail servers ended most trades with a reason that `EndTradeReason` doesn't hav
 
 https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2524-L2528
 
-This adds it as `TradeClosed`.
+This adds it as `TradeClosed`, and says in the text where that name is from.
 
 ## Why this is right
 

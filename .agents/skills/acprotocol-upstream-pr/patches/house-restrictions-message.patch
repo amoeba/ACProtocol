@@ -1,5 +1,5 @@
 diff --git a/protocol.xml b/protocol.xml
-index 3fad1f4..100ae0a 100644
+index 3fad1f4..9f7b580 100644
 --- a/protocol.xml
 +++ b/protocol.xml
 @@ -98,6 +98,7 @@
@@ -34,7 +34,7 @@ index 3fad1f4..100ae0a 100644
  				<field type="ObjectId" name="ObjectId" text="Id of object being updated" />
  				<field type="PropertyPosition" name="Type" />
  			</type>
-+			<type name="House_UpdateRestrictions" queue="UIQueue" text="Update Restrictions" type="0x0248" lastUpdater="zegeger" lastUpdate="20170913">
++			<type name="House_UpdateRestrictions" queue="UIQueue" text="Update Restrictions. Retail servers sent this as a message of its own, but ACE sends it as an event" type="0x0248" lastUpdater="zegeger" lastUpdate="20170913">
 +				<field type="byte" name="Sequence" text="Sequence value for restrictions list for this house" />
 +				<field type="ObjectId" name="SenderId" text="Object having restrictions updated" />
 +				<field type="RestrictionDB" name="Restrictions" text="Restrictions database" />

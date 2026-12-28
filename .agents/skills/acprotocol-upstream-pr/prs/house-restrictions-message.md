@@ -8,7 +8,7 @@ The schema has `House_UpdateRestrictions` (`0x0248`) as an event inside `Ordered
 
 https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7664-L7668
 
-This moves it to `S2CMessage` and the server's messages. The fields stay the same.
+This moves it to `S2CMessage` and the server's messages. The fields stay the same. The text notes that ACE sends it as an event.
 
 ## Why this is right
 
