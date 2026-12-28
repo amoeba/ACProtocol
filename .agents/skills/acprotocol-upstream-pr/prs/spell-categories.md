@@ -33,9 +33,11 @@ Retail servers sent the first three, for the same spells.
 
 ## What I'm not sure about
 
-**The names are mine.** I found no source that names these categories. Each has only one spell, so I used that spell's name, spelled as in ACE's `SpellId`. I'm happy to change them.
+**The names are made up, and the text of each value says so.** I found no source that names these categories. Each has only one spell, so I used that spell's name, spelled as in ACE's `SpellId`.
 
-ACE's history suggests that the gap is an oversight. Its list was added in two parts: 0 to 699 in [July 2018](https://github.com/ACEmulator/ACE/commit/e2f21ae48f89b44807bb1e44590fb8990817623b), and 704 to 733 in [March 2019](https://github.com/ACEmulator/ACE/commit/f46401248b11b160ba8a00a8d38504dc62a136d4), which was about items that level up. The names in the second part follow the names of their spells too: "Paragon's Endurance I" to "V" are in `ParagonEnduranceRaising`.
+The real names were probably different. The schema already names 94 other categories that have only one spell, and only one of those has its spell's name. Most describe the effect instead, such as `BowRangeRaising` for "Strong Pull". I didn't want to guess at names like that, but I'm happy to change these.
+
+ACE's history suggests that the gap is an oversight. Its list was added in two parts: 0 to 699 in [July 2018](https://github.com/ACEmulator/ACE/commit/e2f21ae48f89b44807bb1e44590fb8990817623b), and 704 to 733 in [March 2019](https://github.com/ACEmulator/ACE/commit/f46401248b11b160ba8a00a8d38504dc62a136d4), which was about items that level up.
 
 ## Effect
 
