@@ -28,7 +28,7 @@ QueueMax            = 0x0C
 | Retail captures | Neither 8 nor 11 is ever used, in 236,558,276 fragments | Query below |
 | ACE | `SecureLoginQueue` is `0x08`, `ObserverQueue` is `0x0B` and `QueueMax` is `0x0C` | [`GameMessageGroup.cs` L13-L17](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameMessageGroup.cs#L13-L17) |
 | GDLE | Only names 5, 9 and 10 | [`NetworkDefs.h` L76-L78](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/NetworkDefs.h#L76-78) |
-| Chorizite | Has the same duplicate, as it's generated from a copy of this file | [`protocol.xml` L63-L66](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L63-L66) |
+| Chorizite | Has the same bug: `Observer` is `0x0008` in its copy of `protocol.xml` | [`protocol.xml` L63-L66](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L63-L66) |
 
 ## What I'm not sure about
 
@@ -37,8 +37,6 @@ Only ACE connects the name `Observer` to `0x000B`. The client shows that group 1
 ## Effect
 
 No message in `protocol.xml` uses `Observer`, so nothing is read differently. In generated code, the value of `Observer` changes and its name stays the same.
-
-**Does Chorizite's `protocol.xml` have this bug?** Yes, `Observer` is `0x0008` there too: [`protocol.xml` L63-L66](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L63-L66).
 
 <details>
 <summary>How to check this yourself</summary>
