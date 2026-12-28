@@ -25,7 +25,7 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 ## 2026-12-27: Read the top byte of a `PHashTable`'s size as an index, not a power of two
 
 - **Upstream:** Not submitted
-- **Change:** COMMIT, PULL
+- **Change:** [`14a1712`](https://github.com/amoeba/ACProtocol/commit/14a171273be6128e60adac36dad3ce2293eceabd), [#35](https://github.com/amoeba/ACProtocol/pull/35)
 - **Before:** [`protocol.xml` L5359](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5359)
 
 The top byte of a `PHashTable`'s size was read as a power of two, so `0x03` was 8 buckets. It's an index into the client's list of bucket counts, where 3 is 89. `Buckets` becomes `BucketSizeIndex`, and its text has the list. It also says that the entries must be in the order of their buckets, because the client drops those that aren't. The bytes and `Count` stay as they were.
