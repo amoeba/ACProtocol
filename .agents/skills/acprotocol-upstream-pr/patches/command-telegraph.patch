@@ -1,0 +1,12 @@
+diff --git a/protocol.xml b/protocol.xml
+index 3fad1f4..cb83162 100644
+--- a/protocol.xml
++++ b/protocol.xml
+@@ -2311,6 +2311,7 @@
+ 			<value value="0x195" name="OffhandPunchSlowHigh" />
+ 			<value value="0x196" name="OffhandPunchSlowMed" />
+ 			<value value="0x197" name="OffhandPunchSlowLow" />
++			<value value="0x19B" name="AI_TelegraphCast" text="An action that monsters play. ACE calls it WoahDuplicate2" />
+ 		</enum>
+ 		<enum name="StanceMode" parent="ushort" text="The stance for a character or monster.">
+ 			<value value="0x3C" name="HandCombat" />

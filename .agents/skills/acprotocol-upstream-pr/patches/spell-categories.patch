@@ -1,0 +1,23 @@
+diff --git a/protocol.xml b/protocol.xml
+index 3fad1f4..bb483f3 100644
+--- a/protocol.xml
++++ b/protocol.xml
+@@ -5133,6 +5133,10 @@
+ 			<value name="SummoningLowering" value="697" />
+ 			<value name="ExtraSummoningSkillRaising" value="698" />
+ 			<value name="SetSummoningRaising" value="699" />
++			<value name="HoneyedLifeMead" value="700" />
++			<value name="HoneyedManaMead" value="701" />
++			<value name="HoneyedVigorMead" value="702" />
++			<value name="TwistingWounds" value="703" />
+ 			<value name="ParagonEnduranceRaising" value="704" />
+ 			<value name="ParagonManaRaising" value="705" />
+ 			<value name="ParagonStaminaRaising" value="706" />
+@@ -5163,6 +5167,7 @@
+ 			<value name="GauntletVitalityRaising" value="731" />
+ 			<value name="GauntletCriticalDamageRatingRaising" value="732" />
+ 			<value name="GauntletCriticalDamageReductionRatingRaising" value="733" />
++			<value name="Cooldown" value="0x8000" text="Used for the time before an item can be used again, not for a spell" />
+ 		</enum>
+ 		<enum name="HeritageGroup" parent="byte" text="Heritage of a player">
+ 			<value value="0x00" name="Invalid" />

@@ -1685,7 +1685,7 @@ Upstream has both `Undef` and `NotPassable` as 0, and languages such as Rust don
 
 ## 2026-12-25: Correct the value of `Observer` in `GameMessageGroup`
 
-- **Upstream:** Not submitted. Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Upstream:** Submitted in [ACClientLib/ACProtocol#5](https://github.com/ACClientLib/ACProtocol/pull/5). Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
 - **Change:** [`61568ac`](https://github.com/amoeba/ACProtocol/commit/61568acab3bbeb00f978593abcd035b351c4974d), [#14](https://github.com/amoeba/ACProtocol/pull/14). Replaces [the removal of `Observer`](#2025-12-06-remove-observer-from-gamemessagegroup)
 - **Before:** [`protocol.xml` L61](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L61)
 
@@ -1698,7 +1698,9 @@ Upstream has both `Undef` and `NotPassable` as 0, and languages such as Rust don
 | Chorizite | **Disagrees:** has both as `0x0008`, from its own copy of the schema | [`protocol.xml` L63-L66](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L63-L66) |
 | Pcaps | Neither 8 nor 11 appears in 236,558,276 fragments | The query under [the fragment header's group](#2026-12-22-use-gamemessagegroup-for-the-fragment-headers-group) |
 
-**Not proven:** the value. It rests on ACE and the order of the list, since no capture uses the group.
+The retail client has room for it. `Client::InitNet` creates an array of 12 queues, indexed by group, so the groups go from 0 to 11, in both builds ([2015](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L77099-L77114), [2013](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient.c#L77843-L77858)). The schema names 1 to 10, so 11 is the only number left after `SmartBox`.
+
+**Not proven:** that group 11 is called `Observer`. Only ACE says so. The client doesn't name its groups, and no capture uses it.
 
 ## 2026-12-25: Move `SenderName` from `Communication_ChannelBroadcast`'s action to its event
 

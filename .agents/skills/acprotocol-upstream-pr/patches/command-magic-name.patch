@@ -1,0 +1,13 @@
+diff --git a/protocol.xml b/protocol.xml
+index 3fad1f4..72c09ed 100644
+--- a/protocol.xml
++++ b/protocol.xml
+@@ -1976,7 +1976,7 @@
+ 			<value value="0x46" name="DualWieldCombat" />
+ 			<value value="0x47" name="ThrownWeaponCombat" />
+ 			<value value="0x48" name="Graze" />
+-			<value value="0x49" name="Magi" />
++			<value value="0x49" name="Magic" />
+ 			<value value="0x4A" name="Hop" />
+ 			<value value="0x4B" name="Jumpup" />
+ 			<value value="0x4C" name="Cheer" />

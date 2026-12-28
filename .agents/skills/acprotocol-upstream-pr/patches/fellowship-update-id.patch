@@ -1,0 +1,12 @@
+diff --git a/protocol.xml b/protocol.xml
+index 3fad1f4..180233f 100644
+--- a/protocol.xml
++++ b/protocol.xml
+@@ -7763,6 +7763,7 @@
+ 		</type>
+ 		<type name="Fellowship_Disband" queue="UIQueue" text="Disband your fellowship." type="0x02BF" lastUpdater="zegeger" lastUpdate="20170913" />
+ 		<type name="Fellowship_UpdateFellow" queue="UIQueue" text="Add/Update a member to your fellowship." type="0x02C0" lastUpdater="zegeger" lastUpdate="20170913">
++			<field type="ObjectId" name="ObjectId" text="Id of player being added or updated" />
+ 			<field type="Fellow" name="Fellow" />
+ 			<field type="FellowUpdateType" name="UpdateType" />
+ 		</type>

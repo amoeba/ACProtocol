@@ -1,0 +1,122 @@
+---
+name: acprotocol-upstream-pr
+description: Turn one change from this fork into a small, self-evident pull request for ACClientLib/ACProtocol. Use when preparing, writing or reviewing an upstream PR for protocol.xml.
+---
+
+# Upstream pull requests
+
+The reader is the upstream maintainer. They haven't seen this fork, its changelog or our conversations. After two minutes with the PR, they should be convinced the change is right, or know exactly what's uncertain.
+
+`acprotocol-evidence` says where the sources are. `acprotocol-changelog` has the rules for citations. [queue.md](queue.md) lists the changes in order.
+
+[prs/observer-value.md](prs/observer-value.md) is the model. Bryce edited it and approved how it reads, so match its length, tone and layout.
+
+## Steps
+
+1. **Isolate.** Start from the change's file in `patches/`. Apply it to the latest `upstream/main`. Remove anything only this fork needs: commented-out XML, `(amoeba)` notes, and text about upstream or our generators.
+2. **Try to disprove it.** Assume the changelog entry is wrong. Open every link, run every query again, and look for a source that disagrees. Search earlier sessions for doubts that didn't reach the changelog.
+3. **Check where each source got its answer.** Sources that copy each other count once. See below.
+4. **Pick the lead evidence:** the one fact that would convince a doubter by itself. It goes first.
+5. **Write** the title and body from the template. Save it as `prs/<name>.md`.
+6. **Check** the list at the end, then show Bryce the diff, title and body. Open the PR only after Bryce approves it.
+7. **Record.** Add any new evidence to the changelog entry. Once the PR is open, set **Upstream** in the entry, and link the PR in `queue.md`.
+
+## What counts as evidence
+
+Strongest first:
+
+| Evidence | What it can prove | What it can't |
+|---|---|---|
+| Retail client | What the client reads and sends. Its code is what every server had to match | Names, where the build has no symbols. Whether a server ever sent it |
+| Retail captures | Layouts and values that were really sent | That something never happened. Captures are incomplete, and all from January 2017 |
+| ACE, GDLE | What works with the retail client | What retail servers did. A field the client ignores can be wrong and still work |
+| Our server, bindings and generator | Nothing. They're how we found the problem | |
+
+Say in the PR if the captures don't have the message. Don't let a strong table hide that.
+
+**Known copies.** These don't count as separate sources:
+
+- Chorizite is generated from its own copy of `protocol.xml`.
+- `protocol_enums.tsv` in acclient-AI-RE is a copy of `protocol.xml`, as its README says. It isn't the client's own list, though it's next to the client's code.
+- aclogview's `MessageQueue` has ACE's comment on the same line, and is a year newer.
+
+## Title
+
+`<Element>: <what changes>`, with the old and new values if they fit. No `fix:` prefixes. The title alone should tell the maintainer what the diff does.
+
+- `GameMessageGroup: change Observer from 0x0008 to 0x000B`
+- `Fellowship_UpdateFellow: add the missing ObjectId`
+
+## Body
+
+````markdown
+<What's wrong now, in a sentence that ends with a colon.>
+
+<Permalink to the upstream lines, alone on its line>
+
+<What this changes, in a sentence.>
+
+## Why this is right
+
+<The lead evidence, in plain words, with its link. Then what supports it.>
+
+| Source | Says | Link |
+|---|---|---|
+| Retail client | | |
+| Retail captures | | |
+| ACE | | |
+| GDLE | | |
+| Chorizite | | |
+
+## What I'm not sure about
+
+<What the evidence doesn't show. "Nothing" is a fine answer if it's true.>
+
+## Effect
+
+<Whether bytes on the wire are read differently, and what changes in generated code.>
+
+<details>
+<summary>How to check this yourself</summary>
+
+Run the following SQL query using `AC1 Pcaps.7z` from [ACCPP](https://www.accpp.net) and my DuckDB extension that reads AC Pcaps, [duckdb-ac-pcap](https://github.com/amoeba/duckdb-ac-pcap):
+
+<The query, in an `sql` block>
+
+<The result, as a table, and how many captures it covers. Say which columns aren't from the captures.>
+
+</details>
+````
+
+Show the code right below the claim it proves, in 10 lines or fewer:
+
+- **`protocol.xml` upstream:** put the permalink alone on its own line, with a blank line above and below. GitHub shows it as a highlighted snippet. Link to a commit in `ACClientLib/ACProtocol`, not our fork, as this only works for the repo that the PR is in.
+- **ACE and GDLE:** GitHub leaves these as plain links, so copy the lines into a fenced block with its language (`csharp`, `cpp`), and put the link just before it.
+- **Retail client:** only link to it. Never copy its code.
+
+To preview: `gh api markdown -f mode=gfm -f context=ACClientLib/ACProtocol -F text=@body.md`. This sends the text to GitHub, but doesn't post it.
+
+For **How to check this yourself**:
+
+- Keep the setup to that one sentence. The extension's README covers installing it, so don't repeat the steps, or `INSTALL` and `LOAD`.
+- Link to ACCPP's home page, not to the archive itself.
+- Use `**/*.pcap` in the query. Don't use `**/*.pcap*`: it also matches `.pcapng` files, and the query fails. Bryce's own copy is compressed, so run it here with `**/*.pcap.zst`.
+- If the evidence isn't from captures, give the search or command that shows it instead.
+
+Add these when they apply:
+
+- **Layouts:** one short message in hex, split by field, read the old way and the new way. Then the counts for every matching message: how many each layout reads to exactly the last byte.
+- **Enum values:** how often each value appears, and what the old name would have said.
+- **A source disagrees:** say so in the table and explain it right below.
+- **An issue exists:** write `Fixes #N` if this PR finishes it. Otherwise leave it out, unless the issue has evidence that the reader needs.
+
+## Checklist
+
+- [ ] The diff has one idea. The maintainer couldn't sensibly accept half of it
+- [ ] The branch starts at the latest `upstream/main`, and only `protocol.xml` changes
+- [ ] The first paragraph makes sense to someone who has only seen upstream
+- [ ] Every link goes to a commit and line, and was opened
+- [ ] Every number came from a query run for this PR
+- [ ] No decompiled client code, account names, character names or chat
+- [ ] Nothing cites this fork's changelog, our server or our bindings as proof
+- [ ] It can be read in two minutes. Longer material is in `<details>`

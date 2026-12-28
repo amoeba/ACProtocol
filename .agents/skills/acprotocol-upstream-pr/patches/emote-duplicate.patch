@@ -1,0 +1,14 @@
+diff --git a/protocol.xml b/protocol.xml
+index 3fad1f4..d91ea70 100644
+--- a/protocol.xml
++++ b/protocol.xml
+@@ -1143,7 +1143,8 @@
+ 		</enum>
+ 		<enum name="EmoteType" parent="uint" text="The EmoteType identifies the type of emote action">
+ 			<value value="0x00" name="Invalid_EmoteType" />
+-			<value value="0x00" name="Invalid_VendorEmoteType" />
++			<!-- (amoeba) Commented out since it collides with Invalid_EmoteType -->
++			<!-- <value value="0x00" name="Invalid_VendorEmoteType" /> -->
+ 			<value value="0x01" name="Act_EmoteType" />
+ 			<value value="0x02" name="AwardXP_EmoteType" />
+ 			<value value="0x03" name="Give_EmoteType" />

@@ -1,0 +1,13 @@
+diff --git a/protocol.xml b/protocol.xml
+index 3fad1f4..7b244eb 100644
+--- a/protocol.xml
++++ b/protocol.xml
+@@ -6375,7 +6375,7 @@
+ 		</type>
+ 		<type name="RawMotionState" text="Data related to the movement of the object sent from a client">
+ 			<field name="Flags" type="uint" text="Command Id">
+-				<subfield name="CommandListLength" type="ushort" value="(Flags &gt;&gt; 11) &amp; 0xF8" text="Sequence of the animation." />
++				<subfield name="CommandListLength" type="ushort" value="(Flags &gt;&gt; 11) &amp; 0x1F" text="Number of commands in Commands" />
+ 			</field>
+ 			<maskmap name="Flags">
+ 				<mask value="0x00000001">

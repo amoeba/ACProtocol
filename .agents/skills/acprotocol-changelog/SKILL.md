@@ -96,7 +96,5 @@ For pcaps:
 Only do this when the user asks.
 
 1. Check the entry is `Not submitted`, not `Not ready`, and that upstream hasn't already fixed it.
-2. Branch from upstream's `main`, not `overrides`, and make only that entry's change. Leave out `CHANGELOG.md`, the skills, and commented-out XML.
-3. Use the entry's text, table and query as the PR description. Replace links to this file, since upstream doesn't have it.
-4. Show the user the diff and description before opening the PR.
-5. Set **Upstream** to `Submitted` with a link.
+2. Follow [the `acprotocol-upstream-pr` skill](../acprotocol-upstream-pr/SKILL.md) to make the branch and write the PR. The entry is where the evidence comes from, not the PR's text.
+3. Set **Upstream** to `Submitted` with a link.
