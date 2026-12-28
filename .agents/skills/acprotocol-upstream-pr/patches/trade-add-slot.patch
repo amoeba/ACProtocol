@@ -1,5 +1,3 @@
-diff --git a/protocol.xml b/protocol.xml
-index 3fad1f4..e45259b 100644
 --- a/protocol.xml
 +++ b/protocol.xml
 @@ -7623,9 +7623,10 @@
@@ -12,7 +10,7 @@ index 3fad1f4..e45259b 100644
 +		<type name="Trade_AddToTrade" queue="UIQueue" text="AddToTrade: Item was added to trade window" type="0x0200" lastUpdater="zegeger" lastUpdate="20170913">
 +			<field type="ObjectId" name="ObjectId" text="The item being added to the trade window" />
 +			<field type="TradeSide" name="Side" text="Side of the trade window the object was added to" />
-+			<field type="uint" name="Slot" text="Slot in the trade window that the object goes in. Servers always send 0" />
++			<field type="uint" name="Slot" text="Slot in the trade window that the object goes in. Always 0 in captures" />
  		</type>
  		<type name="Trade_RemoveFromTrade" queue="UIQueue" text="Removes an item from the trade window, not sure if this is used still?" type="0x0201" lastUpdater="zegeger" lastUpdate="20170913">
  			<field type="ObjectId" name="ObjectId" text="The item being removed from the trade window" />

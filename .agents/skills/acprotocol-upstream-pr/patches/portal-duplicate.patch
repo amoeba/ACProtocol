@@ -1,14 +1,10 @@
-diff --git a/protocol.xml b/protocol.xml
-index 3fad1f4..5fd8c79 100644
 --- a/protocol.xml
 +++ b/protocol.xml
-@@ -2877,8 +2877,7 @@
- 			<value name="Baelzharon" value="Free" />
+@@ -2878,7 +2878,6 @@
  		</enum>
  		<enum name="PortalBitmask" parent="int">
--			<value name="Undef" value="0x00" />
+ 			<value name="Undef" value="0x00" />
 -			<value name="NotPassable" value="0x00" />
-+			<value name="Undef" value="0x00" text="Upstream also has this as NotPassable" />
  			<value name="Unrestricted" value="0x01" />
  			<value name="NoPk" value="0x02" />
  			<value name="NoPKLite" value="0x04" />

@@ -1,13 +1,6 @@
-diff --git a/protocol.xml b/protocol.xml
-index 3fad1f4..71d5b0f 100644
 --- a/protocol.xml
 +++ b/protocol.xml
-@@ -6082,10 +6082,11 @@
- 		<type name="ItemProfile" text="Data related to an item, namely the amount and description">
- 			<field type="uint" name="PackedAmount">
- 				<subfield type="int" name="Amount" value="PackedAmount &amp; 0xFFFFFF" text="the number of items for sale (-1 for an unlimited supply)" />
--				<subfield type="int" name="PwdType" value="PackedAmount &gt;&gt; 24" text="flag indicating whether the new or old PublicWeenieDesc is used" />
-+				<subfield type="int" name="PwdType" value="PackedAmount &gt;&gt; 24" text="flag indicating whether the new or old PublicWeenieDesc is used, or 0 for neither" />
+@@ -6086,6 +6086,7 @@
  			</field>
  			<field type="ObjectId" name="ObjectId" text="the object Id of the item" />
  			<switch name="PwdType">

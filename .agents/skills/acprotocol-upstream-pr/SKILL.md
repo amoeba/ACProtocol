@@ -18,8 +18,20 @@ The reader is the upstream maintainer. They haven't seen this fork, its changelo
 3. **Check where each source got its answer.** Sources that copy each other count once. See below.
 4. **Pick the lead evidence:** the one fact that would convince a doubter by itself. It goes first.
 5. **Write** the title and body from the template. Save it as `prs/<name>.md`.
-6. **Check** the list at the end, then show Bryce the diff, title and body. Open the PR only after Bryce approves it.
-7. **Record.** Add any new evidence to the changelog entry. Once the PR is open, set **Upstream** in the entry, and link the PR in `queue.md`.
+6. **Review the body, then stop and decide.** Reread the finished body as a maintainer who doubts it, next to the diff, and go through the list at the end. If you aren't convinced that the evidence proves the change, don't open the PR. See below.
+7. **Open** the PR if it passed and Bryce has asked for PRs to be opened. Otherwise show Bryce the diff, title and body first.
+8. **Record.** Add any new evidence to the changelog entry. Once the PR is open, set **Upstream** in the entry, and link the PR in `queue.md`. Then go on to the next change.
+
+## When the evidence isn't good enough
+
+Do this review for every PR, one at a time, just before opening it. Hold the change back if any of these is true:
+
+- The lead evidence wouldn't convince a doubter by itself.
+- A link or query doesn't say what the body claims, or a number couldn't be reproduced.
+- It rests only on copies of one source, on our server or bindings, or on a name we made up.
+- A source disagrees, and the body can't explain why.
+
+Don't make the body sound surer to get it through, and don't move a real gap to **What I'm not sure about** to excuse it. If only part of the change is proven, propose that part. Otherwise write **Held back** and the reason in the change's row in `queue.md`, with what would settle it, and go on to the next change. One weak PR makes the maintainer doubt the good ones.
 
 ## What counts as evidence
 
@@ -129,4 +141,5 @@ Add these when they apply:
 - [ ] Every number came from a query run for this PR
 - [ ] No decompiled client code, account names, character names or chat
 - [ ] Nothing cites this fork's changelog, our server or our bindings as proof
+- [ ] You reread the finished body, and the evidence convinces you
 - [ ] It can be read in two minutes. Longer material is in `<details>`

@@ -1,14 +1,10 @@
-diff --git a/protocol.xml b/protocol.xml
-index 3fad1f4..61488c0 100644
 --- a/protocol.xml
 +++ b/protocol.xml
-@@ -2524,7 +2524,8 @@
- 		<enum name="EndTradeReason" parent="uint" text="The EndTradeReason identifies the reason trading was ended.">
+@@ -2525,6 +2525,7 @@
  			<value value="0x00" name="Normal" />
  			<value value="0x02" name="EnteredCombat" />
--			<value value="0x51" name="Cancelled" />
-+			<value value="0x51" name="Cancelled" text="GDLE's default. Not in retail captures from January 2017, so it may be TradeClosed cut short to one byte" />
-+			<value value="0x451" name="TradeClosed" text="Retail sent this for most closes. Same number as TradeClosed in WeenieError. ACE and GDLE don't send it" />
+ 			<value value="0x51" name="Cancelled" />
++			<value value="0x451" name="TradeClosed" text="Has the same number as TradeClosed in WeenieError" />
  		</enum>
  		<enum name="TradeSide" parent="uint" text="The TradeSide identifies the side of the trade window.">
  			<value value="0x01" name="Self" />
