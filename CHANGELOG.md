@@ -215,7 +215,7 @@ for flags, n in sorted(total.items()):
 
 ## 2026-12-27: Read the top byte of a `PHashTable`'s size as an index, not a power of two
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#48](https://github.com/ACClientLib/ACProtocol/pull/48).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#48](https://github.com/ACClientLib/ACProtocol/pull/48).
 - **Change:** [`14a1712`](https://github.com/amoeba/ACProtocol/commit/14a171273be6128e60adac36dad3ce2293eceabd), [#35](https://github.com/amoeba/ACProtocol/pull/35)
 - **Before:** [`protocol.xml` L5359](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5359)
 
@@ -296,7 +296,7 @@ GROUP BY 1;
 
 ## 2026-12-27: Give `Character_RemovePlayerPermission` its opcode, `0x021A`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#28](https://github.com/ACClientLib/ACProtocol/pull/28).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#28](https://github.com/ACClientLib/ACProtocol/pull/28).
 - **Change:** [`3dae7cd`](https://github.com/amoeba/ACProtocol/commit/3dae7cd5219c2471f12453ddfef91640514731e4), [#34](https://github.com/amoeba/ACProtocol/pull/34)
 - **Before:** [`protocol.xml` L375](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L375), [L7200-L7202](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7200-L7202)
 
@@ -353,7 +353,7 @@ FROM a WHERE action IN ('0219', '021A', '0220') AND high = '0000' GROUP BY 1;
 
 ## 2026-12-26: Read the values of float properties in updates as `double`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#30](https://github.com/ACClientLib/ACProtocol/pull/30).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#30](https://github.com/ACClientLib/ACProtocol/pull/30).
 - **Change:** [`5b0c09c`](https://github.com/amoeba/ACProtocol/commit/5b0c09c5e519ff3678272bc0d4a068c417fef3c2), [#33](https://github.com/amoeba/ACProtocol/pull/33)
 - **Before:** [`protocol.xml` L8036](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8036), [L8042](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L8042)
 
@@ -507,7 +507,7 @@ GROUP BY opcode ORDER BY opcode;
 
 ## 2026-12-26: Allow stages of contracts that count progress
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#21](https://github.com/ACClientLib/ACProtocol/pull/21).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#21](https://github.com/ACClientLib/ACProtocol/pull/21).
 - **Change:** [`be87730`](https://github.com/amoeba/ACProtocol/commit/be8773000e4c05eecac00c66e7525518650516c6), [#31](https://github.com/amoeba/ACProtocol/pull/31)
 - **Before:** [`protocol.xml` L6882](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6882), [L2562](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2562)
 
@@ -535,7 +535,7 @@ The entry below has the query.
 
 ## 2026-12-26: Read the times of contracts as `double`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#20](https://github.com/ACClientLib/ACProtocol/pull/20).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#20](https://github.com/ACClientLib/ACProtocol/pull/20).
 - **Change:** [`cd9bfc2`](https://github.com/amoeba/ACProtocol/commit/cd9bfc29bbb34db4766889dbb7e4d3d3f94bffd1), [#31](https://github.com/amoeba/ACProtocol/pull/31)
 - **Before:** [`protocol.xml` L6883-L6884](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6883-L6884)
 
@@ -619,7 +619,7 @@ FROM trackers GROUP BY ALL ORDER BY ALL;
 
 ## 2026-12-26: Make `House_UpdateRestrictions` a message of its own
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#26](https://github.com/ACClientLib/ACProtocol/pull/26).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#26](https://github.com/ACClientLib/ACProtocol/pull/26).
 - **Change:** [`9de429e`](https://github.com/amoeba/ACProtocol/commit/9de429efd44c1273d24afcf726b448fedd414759), [#30](https://github.com/amoeba/ACProtocol/pull/30)
 - **Before:** [`protocol.xml` L233](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L233), [L7664-L7668](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7664-L7668). It goes between [L100 and L101](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L100-L101), and before [L7991](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7991)
 
@@ -669,7 +669,7 @@ FROM r GROUP BY event;
 
 ## 2026-12-26: Add five categories to `SpellCategory`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#23](https://github.com/ACClientLib/ACProtocol/pull/23) and [ACClientLib/ACProtocol#22](https://github.com/ACClientLib/ACProtocol/pull/22).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#23](https://github.com/ACClientLib/ACProtocol/pull/23) and [ACClientLib/ACProtocol#22](https://github.com/ACClientLib/ACProtocol/pull/22).
 - **Change:** [`ce0c3cf`](https://github.com/amoeba/ACProtocol/commit/ce0c3cf8590a96f9f1c8d333726142eb6a38f99d), [#30](https://github.com/amoeba/ACProtocol/pull/30)
 - **Before:** [`protocol.xml` L5135-L5136](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5135-L5136), [L5165-L5166](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5165-L5166), which the new values go between
 
@@ -718,7 +718,7 @@ GROUP BY ROLLUP (category, spell) ORDER BY category, spell;
 
 ## 2026-12-26: Read the category of an `Enchantment` before its equipment set
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#19](https://github.com/ACClientLib/ACProtocol/pull/19).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#19](https://github.com/ACClientLib/ACProtocol/pull/19).
 - **Change:** [`2951b83`](https://github.com/amoeba/ACProtocol/commit/2951b83dd2e8d049c53876b47b6bd551f84d8c06), [#30](https://github.com/amoeba/ACProtocol/pull/30)
 - **Before:** [`protocol.xml` L5636-L5637](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5636-L5637)
 
@@ -776,7 +776,7 @@ FROM updates;
 
 ## 2026-12-26: Make `Character_ServerSaysAttemptFailed` an ordered event
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#25](https://github.com/ACClientLib/ACProtocol/pull/25).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#25](https://github.com/ACClientLib/ACProtocol/pull/25).
 - **Change:** [`6042899`](https://github.com/amoeba/ACProtocol/commit/6042899e09399fd8283d27ca00c659a3a83449d6), [#29](https://github.com/amoeba/ACProtocol/pull/29)
 - **Before:** [`protocol.xml` L82](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L82), [L7913-L7916](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7913-L7916). It goes between [L186 and L187](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L186-L187), and before [L7442](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7442)
 
@@ -823,7 +823,7 @@ GROUP BY event;
 
 ## 2026-12-26: Add four reasons to `WeenieError` that servers send when an attempt fails
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#24](https://github.com/ACClientLib/ACProtocol/pull/24).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#24](https://github.com/ACClientLib/ACProtocol/pull/24).
 - **Change:** [`096a6e0`](https://github.com/amoeba/ACProtocol/commit/096a6e03d8f83b7674b3ad226183f3e4c3266582), [#29](https://github.com/amoeba/ACProtocol/pull/29)
 - **Before:** [`protocol.xml` L663-L664](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L663-L664), [L675-L676](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L675-L676), [L715-L716](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L715-L716), [L895-L896](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L895-L896), which the new values go between
 
@@ -875,7 +875,7 @@ FROM events AS failed WHERE event = 'A0000000' GROUP BY reason ORDER BY reason;
 
 ## 2026-12-26: Read the item types of dwelling hooks as 4 bytes
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#29](https://github.com/ACClientLib/ACProtocol/pull/29).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#29](https://github.com/ACClientLib/ACProtocol/pull/29).
 - **Change:** [`04d0e8f`](https://github.com/amoeba/ACProtocol/commit/04d0e8f90a8a9b6b85f45af8691696ea7669f547), [#27](https://github.com/amoeba/ACProtocol/pull/27)
 - **Before:** [`protocol.xml` L6193](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6193), [L6327](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6327)
 
@@ -995,7 +995,7 @@ FROM hook GROUP BY ALL ORDER BY ALL;
 
 ## 2026-12-26: Add `AI_TelegraphCast` to `Command`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#39](https://github.com/ACClientLib/ACProtocol/pull/39).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#39](https://github.com/ACClientLib/ACProtocol/pull/39).
 - **Change:** [`3bb0a03`](https://github.com/amoeba/ACProtocol/commit/3bb0a0308f9a01c76887f1e15557cf58d5637ddf), [#26](https://github.com/amoeba/ACProtocol/pull/26)
 - **Before:** [`protocol.xml` L2313-L2314](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2313-L2314), where the list ends
 
@@ -1111,7 +1111,7 @@ for i in [0x49, *range(0x10E, 0x119), 0x19A, 0x19B]:
 
 ## 2026-12-26: Correct the names of `Command` from `0x10F` to `0x117`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#39](https://github.com/ACClientLib/ACProtocol/pull/39).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#39](https://github.com/ACClientLib/ACProtocol/pull/39).
 - **Change:** [`422020d`](https://github.com/amoeba/ACProtocol/commit/422020dee58e1df4c3cb083fad8ae796a24063dd), [#26](https://github.com/amoeba/ACProtocol/pull/26)
 - **Before:** [`protocol.xml` L2177-L2182](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2177-L2182)
 
@@ -1144,7 +1144,7 @@ The new names are the 2015 client's own, as listed in the entry above with their
 
 ## 2026-12-26: Rename `Magi` to `Magic` in `Command`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#39](https://github.com/ACClientLib/ACProtocol/pull/39).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#39](https://github.com/ACClientLib/ACProtocol/pull/39).
 - **Change:** [`5f6b29e`](https://github.com/amoeba/ACProtocol/commit/5f6b29ea96fb60ee94e71eb03dee7f13de6dc48c), [#26](https://github.com/amoeba/ACProtocol/pull/26)
 - **Before:** [`protocol.xml` L1979](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1979)
 
@@ -1163,7 +1163,7 @@ The 2015 client also calls it `Magic`, as listed [two entries up](#2026-12-26-ad
 
 ## 2026-12-26: Add `Overpower` to `AttackConditionsMask`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#32](https://github.com/ACClientLib/ACProtocol/pull/32).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#32](https://github.com/ACClientLib/ACProtocol/pull/32).
 - **Change:** [`8519dcb`](https://github.com/amoeba/ACProtocol/commit/8519dcb1c063ffea968b725170cf87e3ff06d92f), [#25](https://github.com/amoeba/ACProtocol/pull/25)
 - **Before:** [`protocol.xml` L2480-L2484](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2480-L2484)
 
@@ -1214,7 +1214,7 @@ GROUP BY lowest_byte ORDER BY lowest_byte;
 
 ## 2026-12-26: Make the damage percentage and attack conditions of combat notifications 8 bytes
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#31](https://github.com/ACClientLib/ACProtocol/pull/31).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#31](https://github.com/ACClientLib/ACProtocol/pull/31).
 - **Change:** [`8a4e820`](https://github.com/amoeba/ACProtocol/commit/8a4e8200b3e123f63a9dfe5d77f6d3ee7ddde177), [#25](https://github.com/amoeba/ACProtocol/pull/25)
 - **Before:** [`protocol.xml` L2480](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2480), [L7571](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7571), [L7579](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7579)
 
@@ -1302,7 +1302,7 @@ FROM parts GROUP BY event ORDER BY event;
 
 ## 2026-12-26: Say that the packed icon IDs of objects have a known type
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#36](https://github.com/ACClientLib/ACProtocol/pull/36).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#36](https://github.com/ACClientLib/ACProtocol/pull/36).
 - **Change:** [`0476eab`](https://github.com/amoeba/ACProtocol/commit/0476eab72f8ae80c810a3a089626c543abac6048), [#24](https://github.com/amoeba/ACProtocol/pull/24)
 - **Before:** [`protocol.xml` L6101](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6101), [L6202](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6202), [L6207](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6207)
 
@@ -1405,7 +1405,7 @@ FROM number GROUP BY ALL ORDER BY ALL;
 
 ## 2026-12-26: Swap the names of `Writing_BookAddPage` and `Writing_BookData`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#37](https://github.com/ACClientLib/ACProtocol/pull/37).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#37](https://github.com/ACClientLib/ACProtocol/pull/37).
 - **Change:** [`38692f5`](https://github.com/amoeba/ACProtocol/commit/38692f5edd6b10d9e15171a41d5cc2dc05cb8467), [#23](https://github.com/amoeba/ACProtocol/pull/23)
 - **Before:** [`protocol.xml` L332-L334](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L332-L334), [L7072](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7072), [L7080](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7080)
 
@@ -1463,7 +1463,7 @@ FROM books b GROUP BY kind ORDER BY kind;
 
 ## 2026-12-26: Make the stamp of a trade a `double`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#38](https://github.com/ACClientLib/ACProtocol/pull/38).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#38](https://github.com/ACClientLib/ACProtocol/pull/38).
 - **Change:** [`f9132d7`](https://github.com/amoeba/ACProtocol/commit/f9132d74d79d50d9fb3eda363acf2b8f66c99895), [#22](https://github.com/amoeba/ACProtocol/pull/22)
 - **Before:** [`protocol.xml` L6343](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6343), [L7618](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7618)
 
@@ -1573,7 +1573,7 @@ FROM last WHERE NOT registers;
 
 ## 2026-12-26: Add the lists of items to `Trade`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#45](https://github.com/ACClientLib/ACProtocol/pull/45).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#45](https://github.com/ACClientLib/ACProtocol/pull/45).
 - **Change:** [`d6b2923`](https://github.com/amoeba/ACProtocol/commit/d6b292300b324bb279275d6a044165bcb144b070), [#21](https://github.com/amoeba/ACProtocol/pull/21)
 - **Before:** [`protocol.xml` L6341-L6348](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6341-L6348)
 
@@ -1627,7 +1627,7 @@ FROM lists;
 
 ## 2026-12-26: Add `Slot` to the `Trade_AddToTrade` event
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#44](https://github.com/ACClientLib/ACProtocol/pull/44).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#44](https://github.com/ACClientLib/ACProtocol/pull/44).
 - **Change:** [`b66aea3`](https://github.com/amoeba/ACProtocol/commit/b66aea3c1ad9b51b82bbf32c3b604d148e3c3508), [#20](https://github.com/amoeba/ACProtocol/pull/20)
 - **Before:** [`protocol.xml` L7626-L7629](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7626-L7629)
 
@@ -1675,7 +1675,7 @@ GROUP BY ALL ORDER BY messages DESC;
 
 ## 2026-12-26: Add `Writing_BookModifyPageResponse`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#43](https://github.com/ACClientLib/ACProtocol/pull/43).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#43](https://github.com/ACClientLib/ACProtocol/pull/43).
 - **Change:** [`ff4d2b1`](https://github.com/amoeba/ACProtocol/commit/ff4d2b1bd225ba5dae5505bfcd52d9581dc5ea07), [#18](https://github.com/amoeba/ACProtocol/pull/18)
 - **Before:** [`protocol.xml` L189-L190](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L189-L190) and [L7456](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7456), which it goes before
 
@@ -1721,7 +1721,7 @@ FROM pages p WHERE answer;
 
 ## 2026-12-25: Use `CombatUse` for how items are used in combat
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#42](https://github.com/ACClientLib/ACProtocol/pull/42).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#42](https://github.com/ACClientLib/ACProtocol/pull/42).
 - **Change:** [`e3a9dcd`](https://github.com/amoeba/ACProtocol/commit/e3a9dcde0230d732817aa06606a6377e6f5c50a2), [#17](https://github.com/amoeba/ACProtocol/pull/17)
 - **Before:** [`protocol.xml` L6139](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6139), [L6270](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6270)
 
@@ -1790,7 +1790,7 @@ FROM uses GROUP BY ALL ORDER BY ALL;
 
 ## 2026-12-25: Add `Graze` and `Magic` to `StanceMode`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#40](https://github.com/ACClientLib/ACProtocol/pull/40).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#40](https://github.com/ACClientLib/ACProtocol/pull/40).
 - **Change:** [`4eca1bf`](https://github.com/amoeba/ACProtocol/commit/4eca1bf3b2096f5e0a6a78a79d33e1c9dcf4c28c), [#16](https://github.com/amoeba/ACProtocol/pull/16)
 - **Before:** [`protocol.xml` L2327-L2328](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2327-L2328)
 
@@ -1852,7 +1852,7 @@ ORDER BY ALL;
 
 ## 2026-12-25: Correct the values of `AtlatlCombat` and `ThrownShieldCombat` in `StanceMode`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#41](https://github.com/ACClientLib/ACProtocol/pull/41).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#41](https://github.com/ACClientLib/ACProtocol/pull/41).
 - **Change:** [`4eca1bf`](https://github.com/amoeba/ACProtocol/commit/4eca1bf3b2096f5e0a6a78a79d33e1c9dcf4c28c), [#16](https://github.com/amoeba/ACProtocol/pull/16)
 - **Before:** [`protocol.xml` L2330-L2331](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2330-L2331)
 
@@ -1873,7 +1873,7 @@ ORDER BY ALL;
 
 ## 2026-12-25: Correct the values of `Command` from `SnowAngelState` on
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#39](https://github.com/ACClientLib/ACProtocol/pull/39).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#39](https://github.com/ACClientLib/ACProtocol/pull/39).
 - **Change:** [`5bc803c`](https://github.com/amoeba/ACProtocol/commit/5bc803c57c365e6115de314873f53df8a9053010), [#15](https://github.com/amoeba/ACProtocol/pull/15)
 - **Before:** [`protocol.xml` L2183-L2313](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2183-L2313)
 
@@ -1954,7 +1954,7 @@ SELECT printf('0x%x', command) c, field, count(*) n FROM fields WHERE command >=
 
 ## 2026-12-25: Use `Undef` for 0 in `PortalBitmask`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#6](https://github.com/ACClientLib/ACProtocol/pull/6). Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#6](https://github.com/ACClientLib/ACProtocol/pull/6). Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
 - **Change:** [`10162cb`](https://github.com/amoeba/ACProtocol/commit/10162cb4e89a2e9db936f6624e16c8b477148469), [#14](https://github.com/amoeba/ACProtocol/pull/14). Replaces [the removal of `Undef`](#2025-12-06-remove-undef-from-portalbitmask)
 - **Before:** [`protocol.xml` L2880-L2881](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2880-L2881)
 
@@ -1971,7 +1971,7 @@ Upstream has both `Undef` and `NotPassable` as 0, and languages such as Rust don
 
 ## 2026-12-25: Correct the value of `Observer` in `GameMessageGroup`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#5](https://github.com/ACClientLib/ACProtocol/pull/5). Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#5](https://github.com/ACClientLib/ACProtocol/pull/5). Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
 - **Change:** [`61568ac`](https://github.com/amoeba/ACProtocol/commit/61568acab3bbeb00f978593abcd035b351c4974d), [#14](https://github.com/amoeba/ACProtocol/pull/14). Replaces [the removal of `Observer`](#2025-12-06-remove-observer-from-gamemessagegroup)
 - **Before:** [`protocol.xml` L61](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L61)
 
@@ -1990,7 +1990,7 @@ The retail client has room for it. `Client::InitNet` creates an array of 12 queu
 
 ## 2026-12-25: Move `SenderName` from `Communication_ChannelBroadcast`'s action to its event
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#47](https://github.com/ACClientLib/ACProtocol/pull/47).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#47](https://github.com/ACClientLib/ACProtocol/pull/47).
 - **Change:** [`a98535c`](https://github.com/amoeba/ACProtocol/commit/a98535c4fe6010ab0cc8b515daf7bf79f9e35215), [#13](https://github.com/amoeba/ACProtocol/pull/13)
 - **Before:** [`protocol.xml` L7120](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7120), [`protocol.xml` L7539-L7542](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7539-L7542)
 
@@ -2060,7 +2060,7 @@ FROM c WHERE NOT action AND u32(h, 16) = 2048;
 
 ## 2026-12-25: Add `TradeClosed` (`0x451`) to `EndTradeReason`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#46](https://github.com/ACClientLib/ACProtocol/pull/46).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#46](https://github.com/ACClientLib/ACProtocol/pull/46).
 - **Change:** [`df5732a`](https://github.com/amoeba/ACProtocol/commit/df5732a52d56d98a8e7f345153381cd0ceb7ce63), and part of [`6ef6058`](https://github.com/amoeba/ACProtocol/commit/6ef6058bcbe4df9cea228b643fafd9dd6bb4be0a), [#12](https://github.com/amoeba/ACProtocol/pull/12)
 - **Before:** [`protocol.xml` L2524-L2528](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2524-L2528)
 
@@ -2115,7 +2115,7 @@ ACE sends `0x1` for every normal close, and the schema didn't have it. It's only
 
 ## 2026-12-25: Add the member's ID to `Fellowship_UpdateFellow`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#35](https://github.com/ACClientLib/ACProtocol/pull/35).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#35](https://github.com/ACClientLib/ACProtocol/pull/35).
 - **Change:** [`5a29ed5`](https://github.com/amoeba/ACProtocol/commit/5a29ed513c60c3ade889808fa553bdea0167feb2), [#11](https://github.com/amoeba/ACProtocol/pull/11)
 - **Before:** [`protocol.xml` L7765-L7768](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7765-L7768)
 
@@ -2158,7 +2158,7 @@ FROM m;
 
 ## 2026-12-25: Make S2C `Fellowship_Quit` the ID of the member who left
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#34](https://github.com/ACClientLib/ACProtocol/pull/34).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#34](https://github.com/ACClientLib/ACProtocol/pull/34).
 - **Change:** [`27618d8`](https://github.com/amoeba/ACProtocol/commit/27618d8d303c6326cf2c05a95f094ea5a4de74f3), [#11](https://github.com/amoeba/ACProtocol/pull/11)
 - **Before:** [`protocol.xml` L7442-L7444](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7442-L7444)
 
@@ -2201,7 +2201,7 @@ FROM m;
 
 ## 2026-12-25: Add `Shield` (`0x30`) to `SkillId`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#33](https://github.com/ACClientLib/ACProtocol/pull/33).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#33](https://github.com/ACClientLib/ACProtocol/pull/33).
 - **Change:** [`6fe1e00`](https://github.com/amoeba/ACProtocol/commit/6fe1e001fe926f50b53c949c45b23b4ec7d5d3ee), [#10](https://github.com/amoeba/ACProtocol/pull/10)
 - **Before:** [`protocol.xml` L1122-L1123](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1122-L1123)
 
@@ -2283,7 +2283,7 @@ GROUP BY ALL ORDER BY action;
 
 ## 2026-12-24: Keep the sign of `Amount` in `ItemProfile`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#14](https://github.com/ACClientLib/ACProtocol/pull/14).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#14](https://github.com/ACClientLib/ACProtocol/pull/14).
 - **Change:** part of [`070f219`](https://github.com/amoeba/ACProtocol/commit/070f219aff84c042d0f804ca068c36e06d8ec0fc), [#7](https://github.com/amoeba/ACProtocol/pull/7)
 - **Before:** [`protocol.xml` L6084](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6084)
 
@@ -2304,7 +2304,7 @@ Chorizite's code comes from its own copy of the schema, which has the same mask.
 
 This only checks the first item in each message, because finding the others means reading every description.
 
-**For generators:** `PackedAmount` is a `uint`, so this only keeps the sign if the generator does the shifts on a signed value when the subfield is an `int`. `PwdType` already needed that, since its case is -1 and its value is `PackedAmount >> 24`.
+**For generators:** `PackedAmount` was a `uint` here at first, so the shifts only kept the sign if the generator did them on a signed value. Upstream has it as an `int`, and since 2026-12-28 so does this fork. That also makes `PwdType` work, since its case is -1 and its value is `PackedAmount >> 24`.
 
 <details>
 <summary>Query</summary>
@@ -2328,7 +2328,7 @@ GROUP BY ALL ORDER BY messages DESC;
 
 ## 2026-12-24: Fix the number of commands in `RawMotionState`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#18](https://github.com/ACClientLib/ACProtocol/pull/18).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#18](https://github.com/ACClientLib/ACProtocol/pull/18).
 - **Change:** [`7a37db7`](https://github.com/amoeba/ACProtocol/commit/7a37db77568c6c8a65b587b6a2bc45b819aecfcb), [#6](https://github.com/amoeba/ACProtocol/pull/6)
 - **Before:** [`protocol.xml` L6378](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6378)
 
@@ -2397,7 +2397,7 @@ GROUP BY ALL ORDER BY ALL;
 
 ## 2026-12-24: Make the stance and commands in `RawMotionState` 4 bytes
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#17](https://github.com/ACClientLib/ACProtocol/pull/17).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#17](https://github.com/ACClientLib/ACProtocol/pull/17).
 - **Change:** [`cb76555`](https://github.com/amoeba/ACProtocol/commit/cb7655529e9157080946528c47a0ff809f4a92c3), [#6](https://github.com/amoeba/ACProtocol/pull/6). Replaces [the change to `Command`](#2025-12-14-use-command-for-the-commands-in-rawmotionstate)
 - **Before:** [`protocol.xml` L6385-L6406](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6385-L6406)
 
@@ -2447,7 +2447,7 @@ SELECT printf('0x%08X', forward) AS forward, count(*) AS n FROM r WHERE forward 
 
 ## 2026-12-24: Add the version to `Social_CharacterTitleTable`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#16](https://github.com/ACClientLib/ACProtocol/pull/16).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#16](https://github.com/ACClientLib/ACProtocol/pull/16).
 - **Change:** [`a729da9`](https://github.com/amoeba/ACProtocol/commit/a729da9981b8443bf046b2c1625ca43dc2c78951), [#4](https://github.com/amoeba/ACProtocol/pull/4)
 - **Before:** [`protocol.xml` L7408-L7411](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L7408-L7411)
 
@@ -2657,7 +2657,7 @@ WHERE type IN (1, 3) GROUP BY type ORDER BY type;
 
 ## 2026-12-22: Add S2C message `0xF7C2`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#15](https://github.com/ACClientLib/ACProtocol/pull/15).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#15](https://github.com/ACClientLib/ACProtocol/pull/15).
 - **Change:** [`20a26f3`](https://github.com/amoeba/ACProtocol/commit/20a26f34fb8d2a7973a8de212aac07eee15ad4b6), [#2](https://github.com/amoeba/ACProtocol/pull/2)
 - **Before:** Nothing between `0xF7C1` and `0xF7CA`: [`protocol.xml` L158-L159](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L158-L159)
 
@@ -2698,7 +2698,7 @@ FROM (SELECT arg_min(opcode, ts) AS first_opcode FROM read_ac_messages('*/*.pcap
 
 ## 2026-12-22: Use `GameMessageGroup` for the fragment header's group
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#10](https://github.com/ACClientLib/ACProtocol/pull/10).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#10](https://github.com/ACClientLib/ACProtocol/pull/10).
 - **Change:** [`948ea62`](https://github.com/amoeba/ACProtocol/commit/948ea6228475b52f1cf9e659ab23f7bf5e619afc), [#2](https://github.com/amoeba/ACProtocol/pull/2). Replaces [#1](https://github.com/amoeba/ACProtocol/pull/1), which added groups 3 and 4 to `FragmentGroup`
 - **Before:** [`protocol.xml` L29-L33](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L29-L33), [`protocol.xml` L50-L62](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L50-L62), [`protocol.xml` L5843](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5843)
 
@@ -2735,7 +2735,7 @@ FROM read_ac_fragments('*/*.pcap.zst') WHERE problem IS NULL GROUP BY ALL ORDER 
 
 ## 2025-12-31: Add `Invalid` (0) to `StanceMode`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#13](https://github.com/ACClientLib/ACProtocol/pull/13).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#13](https://github.com/ACClientLib/ACProtocol/pull/13).
 - **Change:** [`e8a7d4a`](https://github.com/amoeba/ACProtocol/commit/e8a7d4aa8496b8d090946546f00832ca73ffede5)
 - **Before:** [`protocol.xml` L2315-L2316](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2315-L2316)
 
@@ -2778,7 +2778,7 @@ GROUP BY ALL ORDER BY ALL;
 
 ## 2025-12-14: Use `Command` for the commands in `InterpretedMotionState`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#12](https://github.com/ACClientLib/ACProtocol/pull/12).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#12](https://github.com/ACClientLib/ACProtocol/pull/12).
 - **Change:** part of [`f890264`](https://github.com/amoeba/ACProtocol/commit/f89026477917aef4b8d011ba4c6e170dfe2f81bc)
 - **Before:** [`protocol.xml` L6502-L6508](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6502-L6508). The enums are `MovementCommand`, [`protocol.xml` L2333-L2343](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L2333-L2343), and `Command`, [`protocol.xml` L1905-L2314](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1905-L2314)
 
@@ -2841,7 +2841,7 @@ This made the same change as the entry above to the motion state that clients se
 
 ## 2025-12-10: Rename `InterpertedMotionState` to `InterpretedMotionState`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#9](https://github.com/ACClientLib/ACProtocol/pull/9).
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#9](https://github.com/ACClientLib/ACProtocol/pull/9).
 - **Change:** [`e5b0cef`](https://github.com/amoeba/ACProtocol/commit/e5b0cefe03dc201ee51c20b94a1bb0e107f07271)
 - **Before:** [`protocol.xml` L1894](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1894), [`protocol.xml` L6465](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6465), [`protocol.xml` L6493](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L6493)
 
@@ -2920,7 +2920,7 @@ print(len(files), dict(c))
 
 ## 2025-12-06: Remove `EnchantmentMask`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#8](https://github.com/ACClientLib/ACProtocol/pull/8). Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#8](https://github.com/ACClientLib/ACProtocol/pull/8). Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
 - **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
 - **Before:** [`protocol.xml` L5241-L5246](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L5241-L5246)
 
@@ -2950,7 +2950,7 @@ All four values were `0x03912021`, which can't be right for a mask, and nothing 
 
 ## 2025-12-06: Remove `Invalid_VendorEmoteType` from `EmoteType`
 
-- **Upstream:** Submitted in [ACClientLib/ACProtocol#7](https://github.com/ACClientLib/ACProtocol/pull/7). Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#7](https://github.com/ACClientLib/ACProtocol/pull/7). Reported in [ACClientLib/ACProtocol#4](https://github.com/ACClientLib/ACProtocol/issues/4)
 - **Change:** part of [`f02f873`](https://github.com/amoeba/ACProtocol/commit/f02f873b01d14b73679647cabb250d765357c99e)
 - **Before:** [`protocol.xml` L1144-L1146](https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L1144-L1146)
 
