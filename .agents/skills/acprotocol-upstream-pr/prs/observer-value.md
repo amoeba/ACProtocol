@@ -2,6 +2,8 @@
 
 ---
 
+🤖 This PR was written by Claude Code using `claude-opus-5-6`.
+
 `Observer` and `SecureLogin` are both `0x0008` in `GameMessageGroup`, so a reader can't tell them apart:
 
 https://github.com/ACClientLib/ACProtocol/blob/3b3b70eec42fe30dfe87628670287f790acdc921/protocol.xml#L58-L61
@@ -35,6 +37,8 @@ Only ACE connects the name `Observer` to `0x000B`. The client shows that group 1
 ## Effect
 
 No message in `protocol.xml` uses `Observer`, so nothing is read differently. In generated code, the value of `Observer` changes and its name stays the same.
+
+**Does Chorizite's `protocol.xml` have this bug?** Yes, `Observer` is `0x0008` there too: [`protocol.xml` L63-L66](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L63-L66).
 
 <details>
 <summary>How to check this yourself</summary>

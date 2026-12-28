@@ -50,6 +50,8 @@ Say in the PR if the captures don't have the message. Don't let a strong table h
 ## Body
 
 ````markdown
+🤖 This PR was written by <harness> using `<model ID>`.
+
 <What's wrong now, in a sentence that ends with a colon.>
 
 <Permalink to the upstream lines, alone on its line>
@@ -76,6 +78,8 @@ Say in the PR if the captures don't have the message. Don't let a strong table h
 
 <Whether bytes on the wire are read differently, and what changes in generated code.>
 
+**Does Chorizite's `protocol.xml` have this bug?** <Yes, No or Partly, then what it has, with a permalink to the lines.>
+
 <details>
 <summary>How to check this yourself</summary>
 
@@ -87,6 +91,10 @@ Run the following SQL query using `AC1 Pcaps.7z` from [ACCPP](https://www.accpp.
 
 </details>
 ````
+
+For the first line, use the harness and model that really wrote the PR, such as Claude Code and `claude-opus-5-6`. Give the model's exact ID, not its display name. Take both from your own session, not from an earlier PR. If you can't find the ID, use the display name. Don't guess.
+
+For **Does Chorizite's `protocol.xml` have this bug?**, check the latest commit of [Chorizite.ACProtocol](https://github.com/Chorizite/Chorizite.ACProtocol). It has its own copy of the file, with some differences, so look at the lines instead of assuming that it matches upstream.
 
 Show the code right below the claim it proves, in 10 lines or fewer:
 
@@ -114,6 +122,8 @@ Add these when they apply:
 
 - [ ] The diff has one idea. The maintainer couldn't sensibly accept half of it
 - [ ] The branch starts at the latest `upstream/main`, and only `protocol.xml` changes
+- [ ] The first line names the harness and the exact model ID that wrote this PR
+- [ ] Chorizite's `protocol.xml` was checked at its latest commit
 - [ ] The first paragraph makes sense to someone who has only seen upstream
 - [ ] Every link goes to a commit and line, and was opened
 - [ ] Every number came from a query run for this PR
