@@ -14,9 +14,20 @@ This adds it, with the same three fields as the other two: the book, the page an
 
 In the retail captures, clients edited a page 246 times, and servers sent `0x00B5` 246 times. Each one has the same book and page as an edit in the 30 seconds before it. All of them are exactly the size of these three fields.
 
+The number and the name also fit. These four requests each have an answer that's exactly 10 higher, and this is the only one that the schema doesn't have:
+
+| Client asks | Server answers |
+|---|---|
+| `0x00AB` `BookModifyPage` | **`0x00B5`, missing** |
+| `0x00AC` `BookAddPage` | `0x00B6` `BookAddPageResponse` |
+| `0x00AD` `BookDeletePage` | `0x00B7` `BookDeletePageResponse` |
+| `0x00AE` `BookPageData` | `0x00B8` `BookPageDataResponse` |
+
+The schema calls `0x00AC` `BookData` now. #37 fixes that, and this table has the fixed name.
+
 | Source | Says | Link |
 |---|---|---|
-| Retail client | Doesn't handle it: goes from `0x00B4` to `0x00B6` | [2015 build](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L394945-L394966) |
+| Retail client | Ignores it: goes from `0x00B4` to `0x00B6`. The text of the message says so | [2015 build](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L394945-L394966), [2013 build](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2013-09%2011.4186/acclient.c#L394966-L394993) |
 | Retail captures | 246 messages, one for each edit | Query below |
 | ACE | Sends it after each edit, with these fields | [`GameEventType.cs` L22](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/GameEventType.cs#L22), [`GameEventBookModifyPageResponse.cs` L7-L13](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/GameEvent/Events/GameEventBookModifyPageResponse.cs#L7-L13) |
 | GDLE | Doesn't have it, as it ignores edits | [`ClientEvents.cpp` L2967-L2971](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/ClientEvents.cpp#L2967-2971) |
@@ -24,7 +35,7 @@ In the retail captures, clients edited a page 246 times, and servers sent `0x00B
 
 ## What I'm not sure about
 
-The names come from ACE and the two events next to it. Every edit in the captures worked, so `Success` is always 1.
+Whether the last field is really `Success`. Every edit in the captures worked, so it's always 1. The name is from ACE and the two events after this one.
 
 ## Effect
 
