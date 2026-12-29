@@ -22,6 +22,116 @@ The queries need DuckDB with [duckdb-ac-pcap](https://github.com/amoeba/duckdb-a
 
 ---
 
+## 2026-12-28: Read the time in `C2SPacket` as a `double`
+
+- **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#52](https://github.com/ACClientLib/ACProtocol/pull/52).
+- **Change:** [`93028b2`](https://github.com/ACClientLib/ACProtocol/commit/93028b235eeebab8ec3697509a9d2d0f4de78089), made upstream first
+- **Before:** [`protocol.xml` L8485-L8487](https://github.com/ACClientLib/ACProtocol/blob/ed41c7cd2f1d1de94c7b4cbfd11ed52dfeba3e3e/protocol.xml#L8485-L8487)
+
+`Time` in `C2SPacket` was a `ulong`, but it's a `double`, in seconds, as in `S2CPacket`. Both are 8 bytes, so nothing else moves, but every time was read as a huge number.
+
+**Breaking for generated code:** the field changes from `ulong` to `double`.
+
+| Source | What it does | Citation |
+|---|---|---|
+| ACE | Reads a `double` | [`PacketHeaderOptional.cs` L103-L108](https://github.com/ACEmulator/ACE/blob/5929bee46fad7d310e0a323603e96c2915d7aa61/Source/ACE.Server/Network/PacketHeaderOptional.cs#L103-L108) |
+| GDLE | Skips the 8 bytes. A check that is commented out reads them as a `double` | [`PacketController.cpp` L626-L643](https://gitlab.com/Scribble/gdlenhanced/-/blob/353cbab52ef7da2b7063bc3e3f008461d8531693/Source/PacketController.cpp#L626-643) |
+| Chorizite | Has the same bug: a `ulong`, also in the reader it uses, which is written by hand | [`protocol.xml` L8512-L8514](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/protocol.xml#L8512-L8514), [`TimeSyncHeader.cs` L5-L12](https://github.com/Chorizite/Chorizite.ACProtocol/blob/ff7dffd6afa53c4e2b2ba14bd89962258ebd4371/Chorizite.ACProtocol/Packets/TimeSyncHeader.cs#L5-L12) |
+| Pcaps | Read as a `double`, the time goes up by one second per second, on all 9 servers | Below |
+
+This compares each time with the one before it on the same connection, and with how much later it was captured. 3,901 of the captures have packets from a client with a time:
+
+| | Count |
+|---|---|
+| Packets from clients with a time | 10,199,336 |
+| Between 0 and 1,000,000,000 as a `double` | 10,199,336 |
+| Pairs of one time and the next on the same connection | 10,187,412 |
+| Agree with the capture's clock within 0.1 seconds | 10,187,074 |
+| Within 1 second | 10,187,388 |
+| Within 10 seconds | 10,187,412 |
+
+The times go from 393,033,351 to 671,950,525, which is 12.5 to 21.3 years.
+
+For example, this packet has the flags `TimeSync` and `EchoRequest`. It's split into the header, the time and the echo. The time is 498,452,603.888 as a `double`, and 4,737,142,255,740,216,790 as a `ulong`:
+
+```
+33000000 02000003 C083695E 0100 3100 0C00 0100
+D665E37BC8B5BD41
+3B219442
+```
+
+The retail client of 2015 agrees. It makes the header from a double, in `CTimeSyncHeader::CreateFromData` ([L374825](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L374825)), and passes it its current time ([L375445-L375446](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L375445-L375446)). `CTimeSyncHeader::UpdateTimeSensitivePayload` sets it to the current time again ([L374586-L374589](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L374586-L374589)).
+
+This was reported in [amoeba/asheron-rs#88](https://github.com/amoeba/asheron-rs/issues/88).
+
+<details>
+<summary>Script</summary>
+
+```python
+# Usage: c2s_time.py */*.pcap.zst, from the folder that holds the server folders
+import collections, struct, subprocess, sys
+
+# Optional headers of C2SPacket that can come before the time, with their sizes. Those of
+# -1 are a count and that many u32s.
+SIZES = [(0x100, 8), (0x1000, -1), (0x2000, -1), (0x4000, 4), (0x20000, 8), (0x80000, 8),
+         (0x400000, 8)]
+
+def client_packets(path):
+    if path.endswith('.zst'):
+        data = subprocess.run(['zstd', '-dc', path], stdout=subprocess.PIPE).stdout
+    else:
+        data = open(path, 'rb').read()
+    if data[:4] not in (b'\xd4\xc3\xb2\xa1', b'\x4d\x3c\xb2\xa1'):
+        return
+    unit = 1e6 if data[:4] == b'\xd4\xc3\xb2\xa1' else 1e9
+    at = 24
+    while at + 16 <= len(data):
+        seconds, part, length, _ = struct.unpack_from('<4I', data, at)
+        frame = data[at + 16:at + 16 + length]
+        at += 16 + length
+        if len(frame) < 62 or frame[12:14] != b'\x08\x00' or frame[23] != 17:
+            continue
+        udp = 14 + (frame[14] & 15) * 4
+        source, target, size = struct.unpack_from('>3H', frame, udp)
+        packet = frame[udp + 8:udp + size]
+        if 9000 <= target <= 9020 and not 9000 <= source <= 9020 and len(packet) >= 20:
+            if struct.unpack_from('<H', packet, 16)[0] == len(packet) - 20:
+                yield seconds + part / unit, (frame[26:34], source, target), packet
+
+count, low, high = collections.Counter(), float('inf'), 0
+for path in sys.argv[1:]:
+    last = {}
+    for when, connection, packet in client_packets(path):
+        flags, body = struct.unpack_from('<I', packet, 4)[0], packet[20:]
+        if not flags & 0x1000000:
+            continue
+        count['packets'] += 1
+        if flags & 0x10000:  # LoginRequest, which has no fixed size
+            count['skipped'] += 1
+            continue
+        at = 0
+        for flag, size in SIZES:
+            if flags & flag:
+                at += size if size >= 0 else 4 + 4 * struct.unpack_from('<I', body, at)[0]
+        time = struct.unpack_from('<d', body, at)[0]
+        count['0 to 1e9'] += 0 < time < 1e9
+        low, high = min(low, time), max(high, time)
+        # How much it went up since the connection's last one, compared to the capture's clock
+        if connection in last:
+            before, time_before = last[connection]
+            off = abs((time - time_before) - (when - before))
+            count['pairs'] += 1
+            for limit in (0.1, 1, 10):
+                count[f'within {limit} s'] += off <= limit
+        last[connection] = when, time
+    count['captures'] += bool(last)
+print(dict(count), low, high)
+```
+
+</details>
+
+---
+
 ## 2026-12-28: Read `LogonServerAddr` and `Referral` in the order of their flags
 
 - **Upstream:** Merged on 2026-12-28 in [ACClientLib/ACProtocol#49](https://github.com/ACClientLib/ACProtocol/pull/49). No capture shows this order, only the client's code
@@ -126,7 +236,7 @@ For example, this packet from Darktide has the flags `RejectRetransmit` and `Flo
 
 The retail client of 2015 agrees. It keeps the readers of these headers sorted by flag ([L466128-L466153](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466128-L466153)), and has one for each of the five ([L793520-L793675](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L793520-L793675)). It makes the header for the time from a double (`CTimeSyncHeader::CreateFromData`, [L374825](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L374825)), and reads 4 and 2 bytes for `Flow` ([L466466](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466466)). The lists are read by `CSeqIDListHeader`, which refuses more than 114 sequences ([L466520](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466520), [L466607](https://github.com/Mag-nus/acclient-AI-RE/blob/6d74cf58f09cffe5f62ea4c36990b93c0fdf77a4/2015-10%2011.6096/acclient%206.6.14.605%20Diffed.c#L466607)).
 
-**Not proven:** that the time in `C2SPacket` is a `double` too. ACE reads it as one, but it's a `ulong` there, and this doesn't change it.
+The time in `C2SPacket` was still a `ulong` after this. A later entry, "Read the time in `C2SPacket` as a `double`", fixes that.
 
 <details>
 <summary>Script</summary>

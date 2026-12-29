@@ -64,3 +64,4 @@ When one is merged or closed, update its row here and **Upstream** in `CHANGELOG
 | 50 | [remove-permission-opcode](patches/remove-permission-opcode.patch) | 3dae7cd | Merged | [#28](https://github.com/ACClientLib/ACProtocol/pull/28), [text](prs/remove-permission-opcode.md) |  |
 | 51 | [hashtable-bucket-index](patches/hashtable-bucket-index.patch) | 14a1712 | Merged | [#48](https://github.com/ACClientLib/ACProtocol/pull/48), [text](prs/hashtable-bucket-index.md) | Added after the split into 50 |
 | 52 | [s2c-optional-headers](patches/s2c-optional-headers.patch) | 22b8eed, 3d69811 | Merged | [#49](https://github.com/ACClientLib/ACProtocol/pull/49), [text](prs/s2c-optional-headers.md) | Both changes to the headers of `S2CPacket` in one |
+| 53 | [c2s-time-double](patches/c2s-time-double.patch) | | Merged | [#52](https://github.com/ACClientLib/ACProtocol/pull/52), [text](prs/c2s-time-double.md) | Made upstream first, from amoeba/asheron-rs#88 |
