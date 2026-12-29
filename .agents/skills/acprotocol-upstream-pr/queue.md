@@ -26,13 +26,13 @@ When one is merged or closed, update its row here and **Upstream** in `CHANGELOG
 | 13 | [title-table-version](patches/title-table-version.patch) | a729da9 | Merged | [#16](https://github.com/ACClientLib/ACProtocol/pull/16), [text](prs/title-table-version.md) |  |
 | 14 | [rawmotion-4byte-ids](patches/rawmotion-4byte-ids.patch) | cb76555 | Merged | [#17](https://github.com/ACClientLib/ACProtocol/pull/17), [text](prs/rawmotion-4byte-ids.md) |  |
 | 15 | [rawmotion-command-count](patches/rawmotion-command-count.patch) | 7a37db7 | Merged | [#18](https://github.com/ACClientLib/ACProtocol/pull/18), [text](prs/rawmotion-command-count.md) |  |
-| 16 | [vendor-item-no-desc](patches/vendor-item-no-desc.patch) | 070f219 | Merged | [#50](https://github.com/ACClientLib/ACProtocol/pull/50), [text](prs/vendor-item-no-desc.md) | Held back at first. |
+| 16 | [vendor-item-no-desc](patches/vendor-item-no-desc.patch) | 070f219 | Merged | [#50](https://github.com/ACClientLib/ACProtocol/pull/50), [text](prs/vendor-item-no-desc.md) | Held back at first |
 | 17 | [vendor-amount-sign](patches/vendor-amount-sign.patch) | 070f219 | Merged | [#14](https://github.com/ACClientLib/ACProtocol/pull/14), [text](prs/vendor-amount-sign.md) | Upstream gets a better fix than ours: `PackedAmount` is an `int`, as an unsigned shift can't give -1 in C# |
 | 18 | [skill-shield](patches/skill-shield.patch) | 6fe1e00 | Merged | [#33](https://github.com/ACClientLib/ACProtocol/pull/33), [text](prs/skill-shield.md) |  |
 | 19 | [fellowship-quit-id](patches/fellowship-quit-id.patch) | 27618d8 | Merged | [#34](https://github.com/ACClientLib/ACProtocol/pull/34), [text](prs/fellowship-quit-id.md) |  |
 | 20 | [fellowship-update-id](patches/fellowship-update-id.patch) | 5a29ed5 | Merged | [#35](https://github.com/ACClientLib/ACProtocol/pull/35), [text](prs/fellowship-update-id.md) |  |
 | 21 | [trade-close-tradeclosed](patches/trade-close-tradeclosed.patch) | df5732a, 6ef6058 | Merged | [#46](https://github.com/ACClientLib/ACProtocol/pull/46), [text](prs/trade-close-tradeclosed.md) |  |
-| 22 | [trade-close-unknown1](patches/trade-close-unknown1.patch) | c76609e, 6ef6058 | Merged | [#51](https://github.com/ACClientLib/ACProtocol/pull/51), [text](prs/trade-close-unknown1.md) | Held back at first. |
+| 22 | [trade-close-unknown1](patches/trade-close-unknown1.patch) | c76609e, 6ef6058 | Merged | [#51](https://github.com/ACClientLib/ACProtocol/pull/51), [text](prs/trade-close-unknown1.md) | Held back at first |
 | 23 | [channel-sender-name](patches/channel-sender-name.patch) | a98535c | Merged | [#47](https://github.com/ACClientLib/ACProtocol/pull/47), [text](prs/channel-sender-name.md) |  |
 | 24 | wstring-text | ae01d97 | Merged | [#11](https://github.com/ACClientLib/ACProtocol/pull/11), in string32l-login | |
 | 25 | [command-values](patches/command-values.patch) | 5bc803c | Merged | [#39](https://github.com/ACClientLib/ACProtocol/pull/39), [text](prs/command-values.md) | Includes command-names-10f-117, command-magic-name and command-telegraph |
